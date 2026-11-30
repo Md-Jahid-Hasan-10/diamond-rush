@@ -27,11 +27,23 @@ public enum Tile {
      */
     PIT_FILLED(true),
 
-    /** Spikes that are always out. Walking into them kills the player. */
-    SPIKES_ALWAYS(false),
+    /**
+     * Spikes that are always out. Stepping on them kills the player.
+     *
+     * <p>The tile is walkable, because the player does step onto it - that
+     * is what kills them. The rules check the tile they are standing on and
+     * put them back at the last checkpoint.
+     */
+    SPIKES_ALWAYS(true),
 
-    /** Spikes that come out on a timer. */
-    SPIKES_TIMED(false),
+    /**
+     * Spikes that come out on a timer.
+     *
+     * <p>The tile is walkable, because the spikes spend most of their cycle
+     * in the floor. The rules ask the trap whether the spikes are up right
+     * now before they let the player die.
+     */
+    SPIKES_TIMED(true),
 
     /**
      * A wall with cracks in it. It blocks the player like a wall, but the
@@ -75,6 +87,16 @@ public enum Tile {
      */
     public boolean isAlwaysDeadly() {
         return this == PIT || this == SPIKES_ALWAYS;
+    }
+
+    /**
+     * True if this tile holds a spike that comes out on a timer.
+     *
+     * <p>The tile itself does not know whether the spikes are up. The trap
+     * that owns the tile does.
+     */
+    public boolean isTimedSpike() {
+        return this == SPIKES_TIMED;
     }
 
     /**

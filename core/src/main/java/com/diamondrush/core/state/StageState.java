@@ -4,6 +4,7 @@ import com.diamondrush.core.entities.Boulder;
 import com.diamondrush.core.entities.Hammer;
 import com.diamondrush.core.entities.Player;
 import com.diamondrush.core.entities.Snake;
+import com.diamondrush.core.entities.SpikeTrap;
 import com.diamondrush.core.level.SnakeSpec;
 import com.diamondrush.core.level.Stage;
 import com.diamondrush.core.model.Direction;
@@ -42,6 +43,14 @@ public final class StageState {
 
     /** Where the snakes are right now. */
     private final List<Snake> snakes = new ArrayList<>();
+
+    /**
+     * The timed spikes, and what phase each one is in.
+     *
+     * <p>There is one trap for every {@code SPIKES_TIMED} tile in the grid.
+     * They all share the same clock, so they all go out together.
+     */
+    private final List<SpikeTrap> spikeTraps = new ArrayList<>();
 
     /**
      * The hammer, and where it is lying.
@@ -175,6 +184,17 @@ public final class StageState {
         for (int i = 0; i < stage.snakes().size(); i++) {
             this.snakes.add(new Snake(stage.snakes().get(i), i));
         }
+        // One trap for every timed spike tile in the starting grid. The
+        // traps are found from the grid rather than the level settings,
+        // because the tile itself is what says "there is a timed spike here".
+        for (int y = 0; y < this.grid.height(); y++) {
+            for (int x = 0; x < this.grid.width(); x++) {
+                Pos pos = new Pos(x, y);
+                if (this.grid.tileAt(pos) == Tile.SPIKES_TIMED) {
+                    spikeTraps.add(new SpikeTrap(pos));
+                }
+            }
+        }
         this.hammerOnFloor = stage.hammer();
         for (String id : stage.switches().keySet()) {
             switchStates.put(id, Boolean.FALSE);
@@ -221,6 +241,49 @@ public final class StageState {
             }
         }
         return null;
+    }
+
+    /**
+     * The timed spikes, and what phase each one is in.
+     *
+     * <p>The renderer reads this to draw each spike in the right state: flat
+     * in the floor, flashing when it is about to fire, or out.
+     */
+    public List<SpikeTrap> spikeTraps() {
+        return Collections.unmodifiableList(spikeTraps);
+    }
+
+    /**
+     * The timed spike on a particular tile, or null if there is none there.
+     */
+    public SpikeTrap spikeTrapAt(Pos pos) {
+        for (SpikeTrap trap : spikeTraps) {
+            if (trap.position().equals(pos)) {
+                return trap;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * True if the tile at a position is deadly right now.
+     *
+     * <p>A pit and an always-on spike always kill. A timed spike only kills
+     * while it is out, so the trap has to be asked.
+     */
+    public boolean isDeadly(Pos pos) {
+        if (!grid.contains(pos)) {
+            return false;
+        }
+        Tile tile = grid.tileAt(pos);
+        if (tile.isAlwaysDeadly()) {
+            return true;
+        }
+        if (tile.isTimedSpike()) {
+            SpikeTrap trap = spikeTrapAt(pos);
+            return trap != null && trap.isOut();
+        }
+        return false;
     }
 
     public Set<Pos> activatedCheckpoints() {
@@ -729,6 +792,9 @@ public final class StageState {
         for (Boulder boulder : boulders) {
             boulder.tick();
         }
+        for (SpikeTrap trap : spikeTraps) {
+            trap.tick();
+        }
         hammer.tick();
         ticksElapsed++;
 
@@ -772,15 +838,13 @@ public final class StageState {
     /**
      * Checks whether the player is standing somewhere that kills them.
      *
-     * <p>Only the tiles that are <i>always</i> deadly kill here. A timed
-     * spike changes over time, and that will be handled once the spikes
-     * exist in their own milestone.
+     * <p>A pit and an always-on spike always kill. A timed spike only kills
+     * while it is out, so the trap is asked what phase it is in. During the
+     * warning the tile is still safe, because the spikes have not come out
+     * yet.
      */
     private void checkForDeath() {
-        if (!grid.contains(player.position())) {
-            return;
-        }
-        if (!grid.tileAt(player.position()).isAlwaysDeadly()) {
+        if (!isDeadly(player.position())) {
             return;
         }
         die();
@@ -908,6 +972,29 @@ public final class StageState {
             Snake snake = new Snake(specs.get(identity), identity);
             snake.restoreTo(pathIndices.get(i), positions.get(i));
             snakes.add(snake);
+        }
+    }
+
+    /**
+     * Puts the timed spikes back where they were.
+     *
+     * <p>Each trap is matched to the one in the snapshot by its tile, and
+     * put back into the phase and the countdown it was in. That matters
+     * because a spike that was halfway through its warning when the player
+     * died has to warn again, rather than suddenly being out.
+     */
+    public void setSpikeTraps(List<Pos> positions, List<SpikeTrap.Phase> phases,
+                              List<Integer> ticksRemaining) {
+        int count = Math.min(positions.size(),
+                Math.min(phases.size(), ticksRemaining.size()));
+        for (int i = 0; i < count; i++) {
+            Pos pos = positions.get(i);
+            for (SpikeTrap trap : spikeTraps) {
+                if (trap.position().equals(pos)) {
+                    trap.restoreTo(phases.get(i), ticksRemaining.get(i));
+                    break;
+                }
+            }
         }
     }
 

@@ -1,0 +1,116 @@
+// The Tickstone Vault
+//
+// The seventh level introduces spikes.
+//
+// There are two kinds of spike. Some are always out: they are part of the
+// floor and they kill anything that walks on them. The others come out on a
+// timer, and they give you a warning first.
+//
+// The warning is the whole point. A timed spike that appeared with no warning
+// would not be a puzzle, it would be an ambush. Instead the spike starts
+// flashing before it fires, so the puzzle is about timing: when do you walk
+// through, and when do you wait.
+//
+// Every timed spike in a stage shares the same clock, so a row of them goes
+// up and down together. That makes a row of them a rhythm to learn rather
+// than a set of separate timers.
+//
+//   #  wall          .  floor        (space) pit
+//   ^  spikes, always out
+//   %  spikes, on a timer
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+name=The Tickstone Vault
+
+// ---------------------------------------------------------------- stage 1
+// One always-on spike, and one timed spike.
+//
+// The always-on spike is the wall you cannot pass. The timed spike at (9,2)
+// is the door you have to time: wait for it to flash, and walk through while
+// it is still down.
+//
+// The brazier is before both, so a death costs the walk back rather than the
+// whole stage.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..^.....%.....#   <- the spikes
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..^.....%.....#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=4,1
+diamonds=12,3;14,1
+
+// ---------------------------------------------------------------- stage 2
+// A row of three timed spikes.
+//
+// They share a clock, so they all go up together. Wait for the flash, and
+// walk through the whole row in one go.
+//
+// The player cannot stop halfway through. The spikes are three tiles apart
+// and the row is four tiles long, so a step in the middle of the row is a
+// step in the middle of a flash. The whole row has to be crossed while it
+// is safe.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #.....%%%......#   <- the timed spikes
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#.....%%%......#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=5,1
+diamonds=12,3;14,1
+
+// ---------------------------------------------------------------- stage 3
+// Always-on spikes, timed spikes, and a hole in the floor.
+//
+// The always-on spikes at (3,2) and (4,2) block the top of the room, so the
+// player has to go along row 3 or row 4.
+//
+// The hole is at (9,4), and the boulder at (8,4) plugs it. The timed spike
+// at (6,3) is between the player and the boulder, so the player has to cross
+// it and push the boulder in the same safe window.
+//
+// The brazier is at the start, so the last part of the room is a walk back
+// if it goes wrong.
+//
+//   x:  01234567890123456789
+// row:  ####################
+//       #..................#
+//       #..^^..............#
+//       #.....%............#   <- the timed spike
+//       #........  ........#   <- the hole
+//       ####################
+@####################
+#..................#
+#..^^..............#
+#.....%............#
+#........  ........#
+####################
+
+player=1,1
+checkpoints=3,1
+boulders=8,4
+diamonds=16,3;18,1

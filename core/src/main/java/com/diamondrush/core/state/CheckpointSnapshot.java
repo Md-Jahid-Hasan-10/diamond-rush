@@ -2,6 +2,7 @@ package com.diamondrush.core.state;
 
 import com.diamondrush.core.entities.Boulder;
 import com.diamondrush.core.entities.Snake;
+import com.diamondrush.core.entities.SpikeTrap;
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
 
@@ -55,6 +56,19 @@ public final class CheckpointSnapshot {
     private final List<Integer> snakePathIndices;
     private final List<Integer> snakeIdentities;
 
+    /**
+     * Where each timed spike was, what phase it was in, and how many ticks
+     * were left in that phase.
+     *
+     * <p>A timed spike is not just "up" or "down" at a moment, it is part
+     * way through a cycle. Putting the phase and the countdown back is what
+     * stops a spike that was halfway through its warning from suddenly being
+     * out when the player respawns.
+     */
+    private final List<Pos> spikePositions;
+    private final List<SpikeTrap.Phase> spikePhases;
+    private final List<Integer> spikeTicksRemaining;
+
     /** The checkpoints that had already been reached. */
     private final Set<Pos> activatedCheckpoints;
 
@@ -100,6 +114,14 @@ public final class CheckpointSnapshot {
             snakePathIndices.add(snake.pathIndex());
             snakeIdentities.add(snake.identity());
         }
+        this.spikePositions = new ArrayList<>();
+        this.spikePhases = new ArrayList<>();
+        this.spikeTicksRemaining = new ArrayList<>();
+        for (SpikeTrap trap : state.spikeTraps()) {
+            spikePositions.add(trap.position());
+            spikePhases.add(trap.phase());
+            spikeTicksRemaining.add(trap.ticksRemaining());
+        }
         this.activatedCheckpoints = new LinkedHashSet<>(state.activatedCheckpoints());
         this.heldKeys = new ArrayList<>(state.heldKeys());
         this.keysOnFloor = new LinkedHashMap<>(state.keysOnFloor());
@@ -141,6 +163,7 @@ public final class CheckpointSnapshot {
 
         state.setBoulderPositions(boulderPositions);
         state.setSnakePositions(snakePositions, snakePathIndices, snakeIdentities);
+        state.setSpikeTraps(spikePositions, spikePhases, spikeTicksRemaining);
         state.setActivatedCheckpoints(activatedCheckpoints);
         state.setHeldKeys(heldKeys);
         state.setKeysOnFloor(keysOnFloor);
@@ -168,6 +191,21 @@ public final class CheckpointSnapshot {
     /** Where each boulder was. */
     public List<Pos> boulderPositions() {
         return Collections.unmodifiableList(boulderPositions);
+    }
+
+    /** Where each timed spike was when the snapshot was taken. */
+    public List<Pos> spikePositions() {
+        return Collections.unmodifiableList(spikePositions);
+    }
+
+    /** What phase each timed spike was in when the snapshot was taken. */
+    public List<SpikeTrap.Phase> spikePhases() {
+        return Collections.unmodifiableList(spikePhases);
+    }
+
+    /** How many ticks were left in each timed spike's phase. */
+    public List<Integer> spikeTicksRemaining() {
+        return Collections.unmodifiableList(spikeTicksRemaining);
     }
 
     /** The keys the player was carrying. */

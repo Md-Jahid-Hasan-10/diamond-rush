@@ -5,7 +5,7 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 7 complete** - snakes and the hammer.
+**Milestone 8 complete** - spikes and traps.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
@@ -32,6 +32,13 @@ the tile you are facing, which kills the snake in that tile. The hammer has to
 recharge after a swing, so you cannot swing on every step - by the time it is
 ready the snake has moved on. The hammer also breaks cracked walls, and a
 boulder crushes a snake without any timing at all.
+
+The seventh level, *The Tickstone Vault*, introduces spikes. Some are always
+out and are simply part of the floor - walk on them and you die. The others
+come out on a timer, and they **flash before they fire**, so the puzzle is
+about timing rather than reflexes. Every timed spike in a stage shares one
+clock, so a row of them goes up and down together and becomes a rhythm to
+learn.
 
 ## Requirements
 
@@ -135,6 +142,7 @@ the procedural fallback. Nothing else in the codebase changes.
 | `core/src/main/java/.../entities/Boulder.java` | A boulder, and where it is right now. |
 | `core/src/main/java/.../entities/Snake.java` | A snake, and where it is on its patrol path. |
 | `core/src/main/java/.../entities/Hammer.java` | The hammer, and how long it has left to recharge. |
+| `core/src/main/java/.../entities/SpikeTrap.java` | A timed spike, and which phase of its cycle it is in. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
@@ -283,6 +291,40 @@ as well as killing snakes.
 A **boulder** crushes a snake too, which gives a level a way past a snake
 that the player does not have to time at all.
 
+### Spikes and traps
+
+A **spike** is a trap. There are two kinds, and they are written differently
+in a level file:
+
+- **Always on** (`^`). The spikes are part of the floor. The player steps onto
+  them, and that kills them. There is no timing to it.
+- **On a timer** (`%`). The spikes come out of the floor on a cycle. The tile
+  is walkable, and it is only deadly while the spikes are actually out.
+
+A timed spike has three phases, and the cycle repeats forever:
+
+| Phase | What is happening | Is it deadly? |
+|---|---|---|
+| **Down** | The spikes are in the floor. | No |
+| **Warning** | The spikes are about to come out. The tile flashes, faster and faster. | No |
+| **Out** | The spikes are up. | Yes |
+
+**The warning is the whole point.** A spike that appeared with no warning
+would not be a puzzle, it would be an ambush. The warning turns it into a
+timing problem: when do you walk through, and when do you wait?
+
+The whole cycle is `SPIKE_PERIOD_TICKS` long, and the warning takes the last
+`SPIKE_WARNING_TICKS` of it. Both numbers live in
+`core/.../GameConfig.java`, like every other tunable in the game.
+
+Every timed spike in a stage **shares the same clock**, so a row of them goes
+up and down together. That makes a row of them a rhythm the player learns,
+rather than a set of independent timers that have to be solved one at a time.
+
+The spikes are part of the checkpoint snapshot too. A spike that was halfway
+through its warning when the player died starts its warning again after the
+respawn, rather than suddenly being out.
+
 ### Diamonds
 
 A diamond is picked up by standing on it, and it is counted once and once
@@ -299,14 +341,18 @@ would cost you the whole stage or just the last few steps.
 
 The first time the player stands on a checkpoint, the game takes a **snapshot**
 of the whole stage: the player's position, the diamonds still on the floor,
-the boulders, the snakes, the hammer, the keys, which doors are open, which
-switches are on. When the player dies, that snapshot is put back, and the
-player wakes up at the checkpoint with the stage exactly as it was.
+the boulders, the snakes, the spikes, the hammer, the keys, which doors are
+open, which switches are on. When the player dies, that snapshot is put back,
+and the player wakes up at the checkpoint with the stage exactly as it was.
 
 A snake is recorded by **where** it was, **how far along its path** it was,
 and **which** snake it was. The path index matters because it decides which
 way the snake walks next, and the identity matters because a snake killed
 *after* the checkpoint must stay dead.
+
+A timed spike is recorded by **which phase** it was in and **how many ticks**
+were left in it, so a spike that was halfway through its warning starts its
+warning again rather than suddenly being out.
 
 The snapshot is **immutable**. The live state carries on changing after the
 checkpoint was reached, so if the snapshot shared those objects it would
@@ -487,11 +533,17 @@ level.
 A broken file is easy to spot. An **unsolvable** file is not, so the puzzles
 have their own tests. `core/src/test/.../BoulderPuzzleTest.java` plays the
 boulder stages, `core/src/test/.../LockPuzzleTest.java` plays the key, door,
-switch and gate stages, and `core/src/test/.../CheckpointPuzzleTest.java` plays
+switch and gate stages, `core/src/test/.../CheckpointPuzzleTest.java` plays
 the checkpoint stages and checks that dying puts the player back where they
-should be. Each one drives the real rules with a scripted list of moves and
-checks that every diamond ends up collected. If you change a puzzle and break
-it, the build fails and tells you which stage stopped working.
+should be, `core/src/test/.../SnakePuzzleTest.java` plays the snake and hammer
+stages, and `core/src/test/.../SpikePuzzleTest.java` plays the spike stages.
+Each one drives the real rules with a scripted list of moves and checks that
+every diamond ends up collected. If you change a puzzle and break it, the build
+fails and tells you which stage stopped working.
+
+The spike and snake puzzles have to wait as well as move, because their hazards
+are on a clock. Their helpers wait for the right moment before walking, rather
+than assuming the player can go whenever it likes.
 
 **When you edit a puzzle, update the scripted moves in the same commit.** The
 scripted moves are the only proof the puzzle is still solvable.
@@ -506,8 +558,8 @@ scripted moves are the only proof the puzzle is still solvable.
 | 4 | **Done** - boulders, pits, and the puzzles they make |
 | 5 | **Done** - keys, doors, switches and gates |
 | 6 | **Done** - checkpoints and respawn |
-| 7 | Snakes and the hammer |
-| 8 | Spikes and traps |
+| 7 | **Done** - snakes and the hammer |
+| 8 | **Done** - spikes and traps |
 | 9 | Stages, levels, level select, saving progress |
 | 10 | Boss |
 | 11 | Three real levels |

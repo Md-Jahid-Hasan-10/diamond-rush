@@ -425,7 +425,7 @@ public class GameScreen implements Screen {
         // Row 0 of the grid is the top of the stage, and the tile renderer
         // flips the rows for us. The grid is read from the state every frame
         // because a respawn replaces it with the checkpoint's copy.
-        tileRenderer.draw(batch, state.grid(), geometry, doorColours());
+        tileRenderer.draw(batch, state.grid(), geometry, doorColours(), state.spikeTraps());
 
         drawDiamonds();
         entityRenderer.drawKeys(batch, state.keysOnFloor(), geometry);

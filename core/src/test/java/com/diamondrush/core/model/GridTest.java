@@ -133,4 +133,19 @@ class GridTest {
         assertFalse(Tile.SPIKES_TIMED.isAlwaysDeadly());
         assertFalse(Tile.FLOOR.isAlwaysDeadly());
     }
+
+    @Test
+    void bothKindsOfSpikeAreWalkable() {
+        // The player steps onto a spike, and that is what kills them. A
+        // timed spike is walked onto while it is down, which is safe.
+        assertTrue(Tile.SPIKES_ALWAYS.isWalkable());
+        assertTrue(Tile.SPIKES_TIMED.isWalkable());
+    }
+
+    @Test
+    void onlyATimedSpikeIsATimedSpike() {
+        assertTrue(Tile.SPIKES_TIMED.isTimedSpike());
+        assertFalse(Tile.SPIKES_ALWAYS.isTimedSpike());
+        assertFalse(Tile.FLOOR.isTimedSpike());
+    }
 }

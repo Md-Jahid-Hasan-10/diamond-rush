@@ -3,11 +3,14 @@ package com.diamondrush.game.render;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.diamondrush.core.entities.SpikeTrap;
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
 import com.diamondrush.core.model.Tile;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -48,26 +51,43 @@ public final class TileRenderer {
      * @param geometry where the stage sits in the world
      * @param doorColours the colour of each door, keyed by position, or null
      *                    when the stage has no doors
+     * @param spikeTraps the timed spikes and what phase they are in, or null
+     *                   when the stage has none
      */
     public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry,
-                     Map<Pos, String> doorColours) {
+                     Map<Pos, String> doorColours, List<SpikeTrap> spikeTraps) {
         for (int y = 0; y < grid.height(); y++) {
             for (int x = 0; x < grid.width(); x++) {
                 Pos pos = new Pos(x, y);
                 Tile tile = grid.tileAt(pos);
                 String doorColour = doorColours == null ? null : doorColours.get(pos);
-                drawTile(batch, tile, geometry.worldX(x), geometry.worldY(y), doorColour);
+                SpikeTrap trap = trapAt(spikeTraps, pos);
+                drawTile(batch, tile, geometry.worldX(x), geometry.worldY(y),
+                        doorColour, trap);
             }
         }
     }
 
     /**
-     * Draws the whole grid, with no door colours.
+     * Draws the whole grid, with no door colours and no timed spikes.
      *
      * <p>Used by tests and by anything that only wants the plain look.
      */
     public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry) {
-        draw(batch, grid, geometry, null);
+        draw(batch, grid, geometry, null, null);
+    }
+
+    /** The timed spike on a tile, or null if there is none there. */
+    private static SpikeTrap trapAt(List<SpikeTrap> traps, Pos pos) {
+        if (traps == null) {
+            return null;
+        }
+        for (SpikeTrap trap : traps) {
+            if (trap.position().equals(pos)) {
+                return trap;
+            }
+        }
+        return null;
     }
 
     /**
@@ -78,14 +98,11 @@ public final class TileRenderer {
      *
      * @param doorColour the colour name of the door at this tile, or null if
      *                   this tile is not a door
+     * @param trap the timed spike on this tile, or null if there is none
      */
     public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY,
-                         String doorColour) {
+                         String doorColour, SpikeTrap trap) {
         float y = bottomY;
-        Texture texture = textureFor(tile);
-        if (texture == null) {
-            return;
-        }
 
         // A wall casts a short shadow onto the floor below it. It is drawn
         // first so the wall itself sits on top of it.
@@ -111,15 +128,85 @@ public final class TileRenderer {
                     1f);
         }
 
+        // A timed spike is drawn in whatever state it is in. A spike that is
+        // down is just a hole in the floor with the points hidden, a spike
+        // that is warning flashes, and a spike that is out stands proud of
+        // the floor.
+        if (tile == Tile.SPIKES_TIMED && trap != null) {
+            drawTimedSpike(batch, trap, x, y);
+            batch.setColor(1f, 1f, 1f, 1f);
+            return;
+        }
+
+        Texture texture = textureFor(tile);
+        if (texture == null) {
+            return;
+        }
         batch.draw(texture, x, y, tileSize, tileSize);
         batch.setColor(1f, 1f, 1f, 1f);
     }
 
     /**
-     * Draws a single tile with no door colour.
+     * Draws a timed spike in the state it is in.
+     *
+     * <p>The spike is drawn three different ways:
+     *
+     * <ul>
+     *   <li><b>Down</b>: only the socket in the floor is visible.</li>
+     *   <li><b>Warning</b>: the socket is lit up with a yellow flash that
+     *       pulses faster as the spikes get closer, and the points are
+     *       creeping up out of the floor.</li>
+     *   <li><b>Out</b>: the spikes are up and ready to kill.</li>
+     * </ul>
+     */
+    private void drawTimedSpike(SpriteBatch batch, SpikeTrap trap, float x, float y) {
+        switch (trap.phase()) {
+            case DOWN -> {
+                // The spikes are in the floor. Only the socket is visible.
+                batch.draw(assets.pit(), x, y, tileSize, tileSize);
+            }
+            case WARNING -> {
+                // The socket in the floor.
+                batch.draw(assets.pit(), x, y, tileSize, tileSize);
+
+                float progress = trap.warningProgress();
+
+                // The flash over the socket. It pulses faster and faster as
+                // the spikes get closer, which is what tells the player to
+                // hurry.
+                float pulse = (float) Math.abs(Math.sin(progress * Math.PI * 6f));
+                Color warning = Palette.toColor(Palette.SPIKE_WARNING);
+                batch.setColor(warning.r, warning.g, warning.b,
+                        0.30f + 0.50f * progress * pulse);
+                batch.draw(assets.solid(0xFFFFFFFF), x, y, tileSize, tileSize);
+                batch.setColor(1f, 1f, 1f, 1f);
+
+                // The points creep up out of the floor as the warning goes
+                // on. The texture is drawn shorter, so only the bottom of
+                // the spikes shows at first.
+                float rise = tileSize * (0.35f + 0.65f * progress);
+                batch.draw(assets.spikeWarning(), x, y, tileSize, rise);
+            }
+            case OUT -> {
+                // The spikes are up and ready to kill.
+                batch.draw(assets.spike(), x, y, tileSize, tileSize);
+            }
+        }
+    }
+
+    /**
+     * Draws a single tile with no door colour and no timed spike.
      */
     public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY) {
-        drawTile(batch, tile, x, bottomY, null);
+        drawTile(batch, tile, x, bottomY, null, null);
+    }
+
+    /**
+     * Draws a single tile with a door colour but no timed spike.
+     */
+    public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY,
+                         String doorColour) {
+        drawTile(batch, tile, x, bottomY, doorColour, null);
     }
 
     /** The texture that represents a tile, or null if the tile has no art yet. */
