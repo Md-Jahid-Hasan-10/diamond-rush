@@ -5,7 +5,7 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 5 complete** - keys, doors, switches and gates.
+**Milestone 6 complete** - checkpoints and respawn.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
@@ -17,6 +17,13 @@ carrying. Walk into a door of the same colour and it opens, using the key up.
 A door of the wrong colour stays shut. Levers open gates, and a boulder can be
 pushed onto a lever the player cannot reach, which is the one puzzle in the
 level that has to be solved with a rock.
+
+The fifth level, *The Sunken Reliquary*, introduces checkpoints. A checkpoint
+is a brazier. Walk onto one and it lights up, and from then on that is where
+you start again if you die. Walk into a pit and the screen darkens, and a
+moment later you are back at the last brazier you lit. The diamonds you
+picked up after that brazier are gone, and they are back on the floor where
+they were. The ones you had already banked are still in the counter.
 
 ## Requirements
 
@@ -116,6 +123,7 @@ the procedural fallback. Nothing else in the codebase changes.
 | `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
 | `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
 | `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
+| `core/src/main/java/.../state/CheckpointSnapshot.java` | The frozen picture of a stage taken at a checkpoint. |
 | `core/src/main/java/.../entities/Boulder.java` | A boulder, and where it is right now. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
@@ -245,14 +253,46 @@ checkpoint, and the diamonds banked before it. Dying loses the first number
 and keeps the second, so a diamond can never be counted twice and a death can
 never take away a diamond you had already banked.
 
+### Checkpoints and dying
+
+A **checkpoint** is a brazier. Walking onto one lights it - the brazier is
+drawn cold before and lit after, so you can see at a glance whether a death
+would cost you the whole stage or just the last few steps.
+
+The first time the player stands on a checkpoint, the game takes a **snapshot**
+of the whole stage: the player's position, the diamonds still on the floor,
+the boulders, the keys, which doors are open, which switches are on. When the
+player dies, that snapshot is put back, and the player wakes up at the
+checkpoint with the stage exactly as it was.
+
+The snapshot is **immutable**. The live state carries on changing after the
+checkpoint was reached, so if the snapshot shared those objects it would
+change too, and there would be nothing left to restore. Everything mutable is
+copied when the snapshot is taken.
+
+Dying is not a punishment. It costs the player:
+
+- the diamonds collected **after** the last checkpoint, which go back on the
+  floor where they were,
+- the keys they were carrying, which go back on the floor where they were,
+- anything they had done to the stage since, such as opening a door or
+  pushing a boulder.
+
+It does **not** cost the player the diamonds they had already banked, so a
+death can never take away something they had already earned.
+
+If the player dies before reaching any checkpoint, they go back to the start
+of the stage.
+
 ### How the rules talk to the screen
 
 The rules never draw anything. When something happens during a tick they
 record an **event** - `DIAMOND_COLLECTED`, `BOULDER_FILLED_PIT`,
 `BOULDER_CRUSHED_ENEMY`, `KEY_PICKED_UP`, `DOOR_OPENED`, `SWITCH_FLIPPED`,
-`GATE_OPENED` - and the renderer decides what that should look like. A boulder
-landing shakes the camera and throws up dust; picking up a diamond throws up
-sparkles. The rules do not know that cameras or dust exist.
+`GATE_OPENED`, `CHECKPOINT_REACHED`, `PLAYER_DIED`, `RESPAWNED` - and the
+renderer decides what that should look like. A boulder landing shakes the
+camera and throws up dust; picking up a diamond throws up sparkles. The rules
+do not know that cameras or dust exist.
 
 The events belong to the tick they happened in. The list is cleared at the
 start of the next tick, so the renderer sees everything that happened during
@@ -403,11 +443,12 @@ level.
 
 A broken file is easy to spot. An **unsolvable** file is not, so the puzzles
 have their own tests. `core/src/test/.../BoulderPuzzleTest.java` plays the
-boulder stages and `core/src/test/.../LockPuzzleTest.java` plays the key,
-door, switch and gate stages. Each one drives the real rules with a scripted
-list of moves and checks that every diamond ends up collected. If you change
-a puzzle and break it, the build fails and tells you which stage stopped
-working.
+boulder stages, `core/src/test/.../LockPuzzleTest.java` plays the key, door,
+switch and gate stages, and `core/src/test/.../CheckpointPuzzleTest.java` plays
+the checkpoint stages and checks that dying puts the player back where they
+should be. Each one drives the real rules with a scripted list of moves and
+checks that every diamond ends up collected. If you change a puzzle and break
+it, the build fails and tells you which stage stopped working.
 
 **When you edit a puzzle, update the scripted moves in the same commit.** The
 scripted moves are the only proof the puzzle is still solvable.
@@ -421,7 +462,7 @@ scripted moves are the only proof the puzzle is still solvable.
 | 3 | **Done** - level loading from data files, diamonds, the diamond counter |
 | 4 | **Done** - boulders, pits, and the puzzles they make |
 | 5 | **Done** - keys, doors, switches and gates |
-| 6 | Checkpoints and respawn |
+| 6 | **Done** - checkpoints and respawn |
 | 7 | Snakes and the hammer |
 | 8 | Spikes and traps |
 | 9 | Stages, levels, level select, saving progress |

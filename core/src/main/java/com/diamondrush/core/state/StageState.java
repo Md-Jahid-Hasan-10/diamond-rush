@@ -28,7 +28,7 @@ import java.util.Set;
 public final class StageState {
 
     private final Stage stage;
-    private final Grid grid;
+    private Grid grid;
 
     private final Player player;
 
@@ -79,6 +79,24 @@ public final class StageState {
     /** The diamond counter. */
     private final DiamondCounter diamonds = new DiamondCounter();
 
+    /**
+     * The state of the stage as it was when the player last reached a
+     * checkpoint.
+     *
+     * <p>This is what the player goes back to when they die. It is null
+     * until the first checkpoint is reached, which means dying before then
+     * sends the player back to the start of the stage.
+     */
+    private CheckpointSnapshot checkpoint;
+
+    /**
+     * True when the player has died and has not been respawned yet.
+     *
+     * <p>The stage stops moving while this is true, so the renderer can play
+     * the death animation before the player is put back.
+     */
+    private boolean dead;
+
     /** Ticks since the stage began, used for the level timer. */
     private int ticksElapsed;
 
@@ -106,12 +124,24 @@ public final class StageState {
         /** A switch was flipped, by the player or by a boulder. */
         SWITCH_FLIPPED,
         /** A gate was opened by its switch. */
-        GATE_OPENED
+        GATE_OPENED,
+        /** The player reached a checkpoint for the first time. */
+        CHECKPOINT_REACHED,
+        /** The player died. */
+        PLAYER_DIED,
+        /** The player was put back at the last checkpoint. */
+        RESPAWNED
     }
 
     public StageState(Stage stage) {
         this.stage = stage;
-        this.grid = stage.grid();
+        // The stage's grid is the *starting* layout. The state owns a copy
+        // of it, because the rules change the grid as the game is played -
+        // a door opens, a pit gets filled. If the state shared the stage's
+        // grid, a second play of the same stage would start with the doors
+        // already open, and a checkpoint snapshot would have nothing to
+        // restore.
+        this.grid = stage.grid().copy();
         this.player = new Player(stage.playerStart());
         this.remainingDiamonds.addAll(stage.diamonds());
         for (Pos pos : stage.boulders()) {
@@ -259,10 +289,27 @@ public final class StageState {
         return heldKeys.remove(colour);
     }
 
+    /**
+     * Marks a checkpoint as reached.
+     *
+     * <p>Two things happen the first time the player stands on a checkpoint:
+     * the diamonds collected so far are banked, so they survive a death, and
+     * a snapshot of the whole stage is taken, so the player can be put back
+     * here if they die.
+     *
+     * <p>Standing on the same checkpoint again does nothing, because
+     * banking the diamonds a second time would be wrong and re-taking the
+     * snapshot would throw away progress made since the last one.
+     */
     public void activateCheckpoint(Pos pos) {
-        if (activatedCheckpoints.add(pos)) {
-            diamonds.reachCheckpoint();
+        if (!activatedCheckpoints.add(pos)) {
+            return;
         }
+        diamonds.reachCheckpoint();
+        // The snapshot is taken *after* the diamonds are banked, so the
+        // banked count is the one that gets restored.
+        checkpoint = CheckpointSnapshot.of(this);
+        events.add(Event.CHECKPOINT_REACHED);
     }
 
     public void setSwitch(String id, boolean on) {
@@ -527,11 +574,19 @@ public final class StageState {
      * carried out first, then everything animates forward, and the events
      * from the tick are left for the renderer to read.
      *
+     * <p>A dead player does not move. The stage waits for a respawn, which
+     * the screen asks for once it has finished playing the death animation.
+     *
      * @param move the direction the player asked to move in, or null if they
      *             did not ask for anything
      */
     public void tick(Direction move) {
         events.clear();
+
+        if (dead) {
+            // The player is dead. Nothing moves until they are respawned.
+            return;
+        }
 
         if (move != null) {
             tryMove(move);
@@ -550,10 +605,159 @@ public final class StageState {
         // Standing on a key picks it up, and standing on a switch flips it.
         pickUpKey(player.position());
         flipSwitchAt(player.position());
+
+        // Standing on a checkpoint banks the diamonds and takes a snapshot.
+        if (stage.checkpoints().contains(player.position())) {
+            activateCheckpoint(player.position());
+        }
+
+        // Death is checked last, so a player who reaches a checkpoint on the
+        // same tile as a pit banks their diamonds before they die.
+        checkForDeath();
     }
 
     /** Advances the stage by one tick without the player moving. */
     public void tick() {
         tick(null);
+    }
+
+    /**
+     * Checks whether the player is standing somewhere that kills them.
+     *
+     * <p>Only the tiles that are <i>always</i> deadly kill here. A timed
+     * spike changes over time, and that will be handled once the spikes
+     * exist in their own milestone.
+     */
+    private void checkForDeath() {
+        if (!grid.contains(player.position())) {
+            return;
+        }
+        if (!grid.tileAt(player.position()).isAlwaysDeadly()) {
+            return;
+        }
+        die();
+    }
+
+    /**
+     * Kills the player.
+     *
+     * <p>The diamonds collected since the last checkpoint are lost. The
+     * banked ones stay banked, because the counter is what enforces that and
+     * the snapshot is what restores it.
+     */
+    public void die() {
+        if (dead) {
+            return;
+        }
+        dead = true;
+        diamonds.onDeath();
+        events.add(Event.PLAYER_DIED);
+    }
+
+    /**
+     * Puts the player back at the last checkpoint.
+     *
+     * <p>If no checkpoint has been reached, the player goes back to the
+     * start of the stage. The stage is put back exactly as it was when the
+     * checkpoint was reached: the doors that were open are open again, the
+     * boulder is back where it was, and the diamonds that had been collected
+     * are collected again.
+     */
+    public void respawn() {
+        if (!dead) {
+            return;
+        }
+        dead = false;
+
+        if (checkpoint != null) {
+            checkpoint.restoreInto(this);
+        } else {
+            // No checkpoint reached, so the stage starts again.
+            player.teleportTo(stage.playerStart());
+            diamonds.onDeath();
+        }
+        events.add(Event.RESPAWNED);
+    }
+
+    /** True when the player is dead and waiting to be respawned. */
+    public boolean isDead() {
+        return dead;
+    }
+
+    /**
+     * The snapshot of the last checkpoint, or null if the player has not
+     * reached one yet.
+     */
+    public CheckpointSnapshot checkpoint() {
+        return checkpoint;
+    }
+
+    // ---------------------------------------------------------------------
+    // Restoring a snapshot
+    //
+    // These are used by CheckpointSnapshot.restoreInto. They are public so
+    // the snapshot can put the state back, and they are deliberately dull -
+    // no rules, just "put this value here".
+    // ---------------------------------------------------------------------
+
+    /** Replaces the grid with a copy of the given one. */
+    public void replaceGrid(Grid replacement) {
+        this.grid = replacement;
+    }
+
+    /** Sets which diamonds are still on the floor. */
+    public void setRemainingDiamonds(Set<Pos> remaining) {
+        this.remainingDiamonds.clear();
+        this.remainingDiamonds.addAll(remaining);
+    }
+
+    /** Puts the boulders back where they were. */
+    public void setBoulderPositions(List<Pos> positions) {
+        boulders.clear();
+        for (Pos pos : positions) {
+            boulders.add(new Boulder(pos));
+        }
+    }
+
+    /** Puts the snakes back where they were. */
+    public void setSnakePositions(List<Pos> positions) {
+        snakes.clear();
+        snakes.addAll(positions);
+    }
+
+    /** Sets the checkpoints the player has reached. */
+    public void setActivatedCheckpoints(Set<Pos> checkpoints) {
+        this.activatedCheckpoints.clear();
+        this.activatedCheckpoints.addAll(checkpoints);
+    }
+
+    /** Sets the keys the player is carrying. */
+    public void setHeldKeys(List<String> keys) {
+        this.heldKeys.clear();
+        this.heldKeys.addAll(keys);
+    }
+
+    /** Sets the keys that are on the floor. */
+    public void setKeysOnFloor(Map<String, Pos> keys) {
+        this.keysOnFloor.clear();
+        this.keysOnFloor.putAll(keys);
+    }
+
+    /** Sets which switches are on. */
+    public void setSwitchStates(Map<String, Boolean> states) {
+        this.switchStates.clear();
+        this.switchStates.putAll(states);
+    }
+
+    /** Sets the doors that are open. */
+    public void setOpenDoors(Set<String> doors) {
+        this.openDoors.clear();
+        this.openDoors.addAll(doors);
+    }
+
+    /** Sets the gates that are open. */
+    public void setOpenGates(Set<String> gates) {
+        this.openGates.clear();
+        this.openGates.addAll(gates);
     }
 }

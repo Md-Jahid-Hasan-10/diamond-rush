@@ -1,0 +1,108 @@
+// The Sunken Reliquary
+//
+// The fifth level introduces checkpoints.
+//
+// A checkpoint is a brazier. Walking onto one lights it, and from then on
+// that is where you start again if you die. A checkpoint you have not
+// reached is drawn cold; one you have reached is lit.
+//
+// Dying is not a punishment - it costs you the diamonds you picked up after
+// the last checkpoint, and anything you were carrying. Everything you banked
+// before the checkpoint is safe.
+//
+// The stages here all have a hole in the floor. Push the boulder into it to
+// plug it, and the way through opens up.
+//
+//   #  wall          .  floor        (space) pit
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+name=The Sunken Reliquary
+
+// ---------------------------------------------------------------- stage 1
+// Two holes in the floor and one boulder to plug the right one with.
+//
+// The brazier is before the holes, so a mistake costs you the walk back
+// rather than the whole stage.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #. ..... ......#   <- the holes
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#. ..... ......#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=4,1
+boulders=6,3
+diamonds=12,3;14,1
+
+// ---------------------------------------------------------------- stage 2
+// Two holes side by side, and the brazier in the middle of the room.
+//
+// The player has to plug both holes before they can cross, so a death in the
+// middle costs them the plugs they have not pushed in yet.
+//
+//   x:  012345678901234567
+// row:  ##################
+//       #................#
+//       #................#
+//       #........  ......#   <- the holes
+//       #................#
+//       #................#
+//       ##################
+@##################
+#................#
+#................#
+#........  ......#
+#................#
+#................#
+##################
+
+player=1,1
+checkpoints=6,1
+boulders=7,3
+diamonds=14,3;16,1
+
+// ---------------------------------------------------------------- stage 3
+// A key, a door, and a hole.
+//
+// The key is on the far side of the brazier, so dying with it in your hands
+// puts it back on the floor. That is the whole point of the two-counter
+// diamond rule: you never keep a diamond you have not banked, and you never
+// lose one you have.
+//
+//   x:  01234567890123456789
+// row:  ####################
+//       #..................#
+//       #..................#
+//       #.........  .......#   <- the hole
+//       #..................#
+//       #..................#
+//       ####################
+@####################
+#..................#
+#..................#
+#.........  .......#
+#..................#
+#..................#
+####################
+
+player=1,1
+checkpoints=5,1
+keys=red:12,1
+doors=red:17,1
+boulders=8,3
+diamonds=14,1;18,3

@@ -7,13 +7,13 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Interpolation;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.level.Level;
 import com.diamondrush.core.model.Direction;
-import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
 import com.diamondrush.core.state.StageState;
@@ -70,7 +70,13 @@ public class GameScreen implements Screen {
     private final Level level;
     private final StageState state;
 
-    private final Grid grid;
+    /**
+     * The stage geometry, which converts grid positions into world positions.
+     *
+     * <p>The geometry is built once from the stage's size, which never
+     * changes. The grid itself is read from the state every frame, because
+     * a respawn replaces it.
+     */
     private final StageGeometry geometry;
     private final InputRouter input = new InputRouter();
 
@@ -86,6 +92,23 @@ public class GameScreen implements Screen {
     /** Time left in the current tick, used to work out the interpolation. */
     private float accumulator;
 
+    /**
+     * How many ticks are left before the player is put back at the last
+     * checkpoint.
+     *
+     * <p>It counts down after a death, so the player has a moment to see
+     * what happened before the screen jumps back to the checkpoint.
+     */
+    private int deathTimer;
+
+    /**
+     * How bright the death fade is, from 0 (clear) to 1 (black).
+     *
+     * <p>The screen darkens while the player is dead and lightens again
+     * when they come back.
+     */
+    private float deathFade;
+
     /** How long the whole level has, used for the diamond total. */
     private final int levelDiamonds;
 
@@ -100,15 +123,14 @@ public class GameScreen implements Screen {
         this.level = catalogue.level(levelIndex);
         this.levelDiamonds = level.totalDiamonds();
         this.state = new StageState(level.stage(0));
-        this.grid = state.grid();
-        geometry = StageGeometry.of(grid, GameConfig.TILE_SIZE);
+        geometry = StageGeometry.of(state.grid(), GameConfig.TILE_SIZE);
 
         // The world camera gets its own viewport, so shaking it never moves
         // the HUD. The viewport matches the stage exactly.
         worldViewport = new FitViewport(geometry.worldWidth(), geometry.worldHeight());
         camera = worldViewport.getCamera();
         cameraRig = new CameraRig(camera, GameConfig.TILE_SIZE);
-        cameraRig.setStageSize(grid.width(), grid.height());
+        cameraRig.setStageSize(state.grid().width(), state.grid().height());
         cameraRig.setViewSize(worldViewport.getWorldWidth(), worldViewport.getWorldHeight());
         camera.position.set(playerWorldX(0f), playerWorldY(0f), 0f);
         cameraRig.applyAndUpdate();
@@ -139,9 +161,40 @@ public class GameScreen implements Screen {
         clearScreen();
         drawWorld(delta, alpha);
         drawHud();
+        drawDeathFade(delta);
 
         uiStage.act(delta);
         uiStage.draw();
+    }
+
+    /**
+     * Darkens the screen while the player is dead.
+     *
+     * <p>The fade tells the player that something went wrong before the
+     * screen jumps back to the checkpoint. Without it, dying and respawning
+     * look the same as a glitch.
+     */
+    private void drawDeathFade(float delta) {
+        // The fade darkens quickly when the player dies and lightens again
+        // when they come back.
+        float target = state.isDead() ? 1f : 0f;
+        float rate = target > deathFade ? 6f : 2.5f;
+        deathFade = MathUtils.clamp(
+                deathFade + Math.signum(target - deathFade) * rate * delta,
+                0f, 1f);
+
+        if (deathFade <= 0.001f) {
+            return;
+        }
+
+        // Screen space, so the fade covers the whole window whatever the
+        // camera is doing.
+        batch.setProjectionMatrix(uiStage.getCamera().combined);
+        batch.setColor(0f, 0f, 0f, deathFade * 0.7f);
+        batch.draw(assets.solid(0xFFFFFFFF), 0f, 0f,
+                uiStage.getViewport().getWorldWidth(),
+                uiStage.getViewport().getWorldHeight());
+        batch.setColor(1f, 1f, 1f, 1f);
     }
 
     /** Reads the keyboard and turns presses into queued actions. */
@@ -166,6 +219,20 @@ public class GameScreen implements Screen {
         // pushes it, walking into a wall does nothing.
         state.tick(queuedMove);
         queuedMove = null;
+
+        // The respawn happens before the events are read, so the RESPAWNED
+        // event is seen in the tick it happened in. The events are cleared
+        // at the start of every tick, so anything left over would be lost.
+        //
+        // The countdown only runs once the death has been seen, which is
+        // what sets the timer. Without that guard the player would be put
+        // back the instant they died and the pause would never happen.
+        if (state.isDead() && deathTimer > 0) {
+            deathTimer--;
+            if (deathTimer <= 0) {
+                state.respawn();
+            }
+        }
 
         // The rules report what happened, and the renderer decides what that
         // should look like.
@@ -199,6 +266,20 @@ public class GameScreen implements Screen {
                 case GATE_OPENED -> {
                     cameraRig.shake(3f);
                     dustAtPlayer();
+                }
+                case CHECKPOINT_REACHED -> {
+                    // A checkpoint lighting up is a small, warm moment. It
+                    // does not shake the camera, because the player is not in
+                    // danger - they are safe.
+                    cameraRig.shake(1.5f);
+                    checkpointFlare();
+                }
+                case PLAYER_DIED -> {
+                    cameraRig.shake(8f);
+                    deathTimer = GameConfig.DEATH_PAUSE_TICKS;
+                }
+                case RESPAWNED -> {
+                    cameraRig.shake(2f);
                 }
             }
         }
@@ -236,6 +317,22 @@ public class GameScreen implements Screen {
                 GameConfig.TILE_SIZE * 0.14f, 0.55f);
     }
 
+    /**
+     * Throws up a ring of warm sparkles where the player is standing.
+     *
+     * <p>Used when a checkpoint is reached. The colour is the brazier's
+     * flame, so the effect reads as the checkpoint catching light.
+     */
+    private void checkpointFlare() {
+        Pos pos = state.player().position();
+        particles.burst(
+                geometry.worldX(pos.x()) + GameConfig.TILE_SIZE * 0.5f,
+                geometry.worldY(pos.y()) + GameConfig.TILE_SIZE * 0.5f,
+                14, GameConfig.TILE_SIZE * 1.9f,
+                Palette.TORCH,
+                GameConfig.TILE_SIZE * 0.11f, 0.55f);
+    }
+
     // ---------------------------------------------------------------------
     // Drawing
     // ---------------------------------------------------------------------
@@ -257,13 +354,15 @@ public class GameScreen implements Screen {
         batch.setProjectionMatrix(camera.combined);
 
         // Row 0 of the grid is the top of the stage, and the tile renderer
-        // flips the rows for us.
-        tileRenderer.draw(batch, grid, geometry, doorColours());
+        // flips the rows for us. The grid is read from the state every frame
+        // because a respawn replaces it with the checkpoint's copy.
+        tileRenderer.draw(batch, state.grid(), geometry, doorColours());
 
         drawDiamonds();
         entityRenderer.drawKeys(batch, state.keysOnFloor(), geometry);
         entityRenderer.drawGates(batch, state, geometry);
         entityRenderer.drawSwitchesAndGates(batch, state, geometry);
+        entityRenderer.drawCheckpoints(batch, state, geometry);
         entityRenderer.drawBoulders(batch, state.boulders(), geometry, alpha);
         drawPlayer(alpha);
 

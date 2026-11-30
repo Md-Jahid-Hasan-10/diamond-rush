@@ -1,0 +1,185 @@
+package com.diamondrush.core.state;
+
+import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.model.Grid;
+import com.diamondrush.core.model.Pos;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * A frozen picture of a stage, taken when the player reached a checkpoint.
+ *
+ * <p>When the player dies, this is put back into the {@link StageState}, so
+ * the player wakes up at the checkpoint with the stage as it was when they
+ * reached it.
+ *
+ * <p>The snapshot is <b>immutable</b>. That matters: the live state keeps
+ * changing after the checkpoint was reached, and if the snapshot shared those
+ * objects it would change too, and there would be nothing to restore. So
+ * everything mutable is copied - the grid, the sets, the lists, the maps.
+ *
+ * <p>Only the things that can actually change are recorded. The stage data
+ * itself (where the diamonds started, where the snakes started) does not
+ * change, so it is not copied.
+ */
+public final class CheckpointSnapshot {
+
+    private final Pos playerPosition;
+    private final Grid grid;
+
+    /** The diamonds still lying on the floor at the time of the snapshot. */
+    private final Set<Pos> remainingDiamonds;
+
+    /** Where each boulder was. */
+    private final List<Pos> boulderPositions;
+
+    /** Where each snake was. */
+    private final List<Pos> snakePositions;
+
+    /** The checkpoints that had already been reached. */
+    private final Set<Pos> activatedCheckpoints;
+
+    /** The keys the player was carrying. */
+    private final List<String> heldKeys;
+
+    /** The keys still on the floor, and where they were. */
+    private final Map<String, Pos> keysOnFloor;
+
+    /** Which switches were on. */
+    private final Map<String, Boolean> switchStates;
+
+    /** The doors that were open. */
+    private final Set<String> openDoors;
+
+    /** The gates that were open. */
+    private final Set<String> openGates;
+
+    private final boolean hasHammer;
+    private final boolean bossDefeated;
+
+    /** The diamond counters, so the two-counter rule survives a death. */
+    private final int bankedDiamonds;
+    private final int diamondsSinceCheckpoint;
+
+    private CheckpointSnapshot(StageState state) {
+        this.playerPosition = state.player().position();
+        this.grid = state.grid().copy();
+        this.remainingDiamonds = new LinkedHashSet<>(state.remainingDiamonds());
+        this.boulderPositions = new ArrayList<>();
+        for (Boulder boulder : state.boulders()) {
+            boulderPositions.add(boulder.position());
+        }
+        this.snakePositions = new ArrayList<>(state.snakes());
+        this.activatedCheckpoints = new LinkedHashSet<>(state.activatedCheckpoints());
+        this.heldKeys = new ArrayList<>(state.heldKeys());
+        this.keysOnFloor = new LinkedHashMap<>(state.keysOnFloor());
+        this.switchStates = new LinkedHashMap<>(state.switchStates());
+        this.openDoors = new LinkedHashSet<>(state.openDoors());
+        this.openGates = new LinkedHashSet<>(state.openGates());
+        this.hasHammer = state.hasHammer();
+        this.bossDefeated = state.bossDefeated();
+        this.bankedDiamonds = state.diamonds().banked();
+        this.diamondsSinceCheckpoint = state.diamonds().sinceCheckpoint();
+    }
+
+    /**
+     * Takes a snapshot of the current state.
+     *
+     * <p>Everything mutable is copied, so the snapshot keeps the values it
+     * was given even after the live state carries on changing.
+     */
+    public static CheckpointSnapshot of(StageState state) {
+        return new CheckpointSnapshot(state);
+    }
+
+    /**
+     * Puts this snapshot back into a live state.
+     *
+     * <p>The stage does not change, so the diamonds that were still on the
+     * floor when the snapshot was taken go back on the floor, and the ones
+     * that had been collected are collected again.
+     */
+    public void restoreInto(StageState state) {
+        // The grid is copied rather than shared, so the live state can
+        // change it again afterwards without touching the snapshot.
+        state.replaceGrid(grid.copy());
+
+        state.player().teleportTo(playerPosition);
+
+        state.setRemainingDiamonds(remainingDiamonds);
+
+        state.setBoulderPositions(boulderPositions);
+        state.setSnakePositions(snakePositions);
+        state.setActivatedCheckpoints(activatedCheckpoints);
+        state.setHeldKeys(heldKeys);
+        state.setKeysOnFloor(keysOnFloor);
+        state.setSwitchStates(switchStates);
+        state.setOpenDoors(openDoors);
+        state.setOpenGates(openGates);
+        state.setHasHammer(hasHammer);
+        state.setBossDefeated(bossDefeated);
+
+        // The diamonds collected since the checkpoint are lost, and the
+        // banked ones stay banked. This is the two-counter rule.
+        state.diamonds().restore(bankedDiamonds, diamondsSinceCheckpoint);
+    }
+
+    /** Where the player was when the snapshot was taken. */
+    public Pos playerPosition() {
+        return playerPosition;
+    }
+
+    /** The diamonds that were still on the floor. */
+    public Set<Pos> remainingDiamonds() {
+        return Collections.unmodifiableSet(remainingDiamonds);
+    }
+
+    /** Where each boulder was. */
+    public List<Pos> boulderPositions() {
+        return Collections.unmodifiableList(boulderPositions);
+    }
+
+    /** The keys the player was carrying. */
+    public List<String> heldKeys() {
+        return Collections.unmodifiableList(heldKeys);
+    }
+
+    /** Which switches were on. */
+    public Map<String, Boolean> switchStates() {
+        return Collections.unmodifiableMap(switchStates);
+    }
+
+    /** The doors that were open. */
+    public Set<String> openDoors() {
+        return Collections.unmodifiableSet(openDoors);
+    }
+
+    /** The gates that were open. */
+    public Set<String> openGates() {
+        return Collections.unmodifiableSet(openGates);
+    }
+
+    public boolean hasHammer() {
+        return hasHammer;
+    }
+
+    public boolean bossDefeated() {
+        return bossDefeated;
+    }
+
+    /** Diamonds banked before the checkpoint. These survive a death. */
+    public int bankedDiamonds() {
+        return bankedDiamonds;
+    }
+
+    /** Diamonds collected after the checkpoint. These are lost on a death. */
+    public int diamondsSinceCheckpoint() {
+        return diamondsSinceCheckpoint;
+    }
+}

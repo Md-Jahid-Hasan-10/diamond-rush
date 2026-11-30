@@ -53,6 +53,20 @@ public final class GameConfig {
     public static final int HAMMER_COOLDOWN_TICKS = 30;
 
     // ---------------------------------------------------------------------
+    // Death and respawning
+    // ---------------------------------------------------------------------
+
+    /**
+     * How long the game pauses after the player dies before putting them
+     * back at the last checkpoint.
+     *
+     * <p>The pause is what lets the player see what killed them. Respawning
+     * instantly would feel like a glitch, and the camera would jump back
+     * before the player could work out what happened.
+     */
+    public static final int DEATH_PAUSE_TICKS = 70;
+
+    // ---------------------------------------------------------------------
     // Spikes
     // ---------------------------------------------------------------------
 

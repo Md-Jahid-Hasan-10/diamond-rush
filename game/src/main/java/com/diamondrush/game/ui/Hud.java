@@ -40,6 +40,15 @@ public final class Hud {
     /** The label that shows where the player is standing. */
     private final Label placeLabel;
 
+    /**
+     * The label that says what a death would cost.
+     *
+     * <p>It shows whether a checkpoint has been reached, and how many
+     * diamonds are banked and therefore safe. Without it the player has to
+     * guess what the two-counter rule means in practice.
+     */
+    private final Label safetyLabel;
+
     private final Image diamondIcon;
 
     /**
@@ -67,6 +76,7 @@ public final class Hud {
         titleLabel = new Label("", titleStyle);
         counterLabel = new Label("0 / 0", counterStyle);
         placeLabel = new Label("", dimStyle);
+        safetyLabel = new Label("", dimStyle);
 
         Texture diamond = assets.diamond();
         diamondIcon = new Image(new TextureRegionDrawable(diamond));
@@ -89,6 +99,7 @@ public final class Hud {
         box.add(diamondIcon).padRight(6);
         box.add(counterLabel).left().row();
         box.add(keyRow).left().row();
+        box.add(safetyLabel).left().row();
         box.add(placeLabel).left();
 
         panel.add(box);
@@ -126,6 +137,25 @@ public final class Hud {
         }
 
         updateKeys(state.heldKeys());
+        updateSafety(state);
+    }
+
+    /**
+     * Says what a death would cost.
+     *
+     * <p>The wording makes the two-counter rule visible: banked diamonds are
+     * safe, and the ones collected since the last checkpoint are not.
+     */
+    private void updateSafety(StageState state) {
+        DiamondCounter diamonds = state.diamonds();
+        if (state.checkpoint() == null) {
+            safetyLabel.setText("no checkpoint yet");
+        } else if (diamonds.sinceCheckpoint() == 0) {
+            safetyLabel.setText(diamonds.banked() + " safe");
+        } else {
+            safetyLabel.setText(diamonds.banked() + " safe, "
+                    + diamonds.sinceCheckpoint() + " at risk");
+        }
     }
 
     /**

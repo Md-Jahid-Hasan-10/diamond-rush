@@ -157,4 +157,44 @@ public final class EntityRenderer {
             batch.setColor(1f, 1f, 1f, 1f);
         }
     }
+
+    // ---------------------------------------------------------------------
+    // Checkpoints
+    // ---------------------------------------------------------------------
+
+    /**
+     * Draws the checkpoints.
+     *
+     * <p>A checkpoint the player has reached is drawn lit, with a warm glow
+     * around it. One they have not reached is drawn cold. The difference has
+     * to be obvious at a glance, because the player needs to know at a
+     * moment's notice whether a death will cost them the run.
+     */
+    public void drawCheckpoints(SpriteBatch batch, StageState state,
+                                StageGeometry geometry) {
+        for (Pos pos : state.stage().checkpoints()) {
+            float x = geometry.worldX(pos.x());
+            float y = geometry.worldY(pos.y());
+
+            if (state.activatedCheckpoints().contains(pos)) {
+                // A lit checkpoint glows in the brazier's own colour.
+                Color glow = Palette.toColor(Palette.TORCH);
+                batch.setColor(glow.r, glow.g, glow.b, 0.30f);
+                batch.draw(assets.solid(0xFFFFFFFF),
+                        x + GameConfig.TILE_SIZE * 0.08f,
+                        y + GameConfig.TILE_SIZE * 0.08f,
+                        GameConfig.TILE_SIZE * 0.84f, GameConfig.TILE_SIZE * 0.84f);
+                batch.setColor(1f, 1f, 1f, 1f);
+
+                batch.draw(assets.checkpointActive(), x, y,
+                        GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+            } else {
+                // An unlit one is drawn faded, so it reads as "not yet".
+                batch.setColor(1f, 1f, 1f, 0.65f);
+                batch.draw(assets.checkpoint(), x, y,
+                        GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+                batch.setColor(1f, 1f, 1f, 1f);
+            }
+        }
+    }
 }
