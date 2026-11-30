@@ -66,7 +66,8 @@ public class MainMenuScreen implements Screen {
         // A spacer that pushes the buttons down into the lower half.
         root.add().height(60).row();
 
-        root.add(menuButton("PLAY", null)).width(220).height(52).pad(6).row();
+        root.add(menuButton("PLAY", () -> manager.setScreen(new GameScreen(manager))))
+                .width(220).height(52).pad(6).row();
         root.add(menuButton("LEVELS", null)).width(220).height(52).pad(6).row();
         root.add(menuButton("CREDITS", null)).width(220).height(52).pad(6).row();
         root.add(menuButton("QUIT", Gdx.app::exit)).width(220).height(52).pad(6).row();

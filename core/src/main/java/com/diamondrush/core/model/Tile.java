@@ -1,0 +1,80 @@
+package com.diamondrush.core.model;
+
+/**
+ * The kinds of tile a stage can be made of.
+ *
+ * <p>Each tile knows whether the player can stand on it. Keeping that
+ * question on the tile itself means the movement rules never need a chain of
+ * {@code if} statements to work out what is walkable.
+ */
+public enum Tile {
+
+    /** Solid rock. The player cannot walk into it. */
+    WALL(false),
+
+    /** Ordinary ground. The player can walk on it. */
+    FLOOR(true),
+
+    /** A hole in the floor. Walking into it kills the player. */
+    PIT(false),
+
+    /** Spikes that are always out. Walking into them kills the player. */
+    SPIKES_ALWAYS(false),
+
+    /** Spikes that come out on a timer. */
+    SPIKES_TIMED(false),
+
+    /**
+     * A wall with cracks in it. It blocks the player like a wall, but the
+     * hammer can break it.
+     */
+    CRACKED_WALL(false),
+
+    /** A closed gate. It blocks the player until its switch is flipped. */
+    GATE_CLOSED(false),
+
+    /** An open gate. The player can walk through it. */
+    GATE_OPEN(true),
+
+    /** A closed door. It blocks the player until a matching key is used. */
+    DOOR_CLOSED(false),
+
+    /** An open door. */
+    DOOR_OPEN(true);
+
+    private final boolean walkable;
+
+    Tile(boolean walkable) {
+        this.walkable = walkable;
+    }
+
+    /**
+     * True if the player can stand on this tile.
+     *
+     * <p>Note that "walkable" means safe to stand on. A pit is not walkable
+     * because walking into it is fatal, not because it is a wall.
+     */
+    public boolean isWalkable() {
+        return walkable;
+    }
+
+    /**
+     * True if walking into this tile kills the player.
+     *
+     * <p>This is separate from {@link #isWalkable()} because a timed spike is
+     * only deadly while it is out, which means its danger changes over time.
+     */
+    public boolean isAlwaysDeadly() {
+        return this == PIT || this == SPIKES_ALWAYS;
+    }
+
+    /**
+     * True if a boulder can be pushed into this tile.
+     *
+     * <p>A boulder can be pushed into a pit to fill it, and into a closed gate
+     * or door to block it, but not into solid rock.
+     */
+    public boolean acceptsBoulder() {
+        return this == FLOOR || this == PIT;
+    }
+}

@@ -7,11 +7,12 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 1 complete** - project setup, graphics pipeline and UI.
+**Milestone 2 complete** - the grid, the player, the camera and the first
+playable screen.
 
-Right now the game opens to an animated main menu. The grid, the player, the
-enemies and the levels come in the following milestones (see
-[Roadmap](#roadmap)).
+Press **PLAY** on the menu and you can walk around a stone room. The
+character slides smoothly from tile to tile, the camera follows and stops at
+the edges of the stage, and the walls cast shadows onto the floor.
 
 ## Requirements
 
@@ -26,7 +27,16 @@ You do **not** need Gradle installed system-wide - always use `./gradlew`.
 ./gradlew :game:run
 ```
 
-The window opens at 1280x720 showing the main menu.
+The window opens at 1280x720 showing the main menu. Press **PLAY** to start
+playing.
+
+### Controls
+
+| Key | Action |
+|---|---|
+| Arrow keys or WASD | Move one tile |
+| Space | Swing the hammer |
+| Esc or P | Pause / back to the menu |
 
 ## Building
 
@@ -89,9 +99,47 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../render/Assets.java` | The art seam. The only file that loads art. |
 | `game/src/main/java/.../render/Palette.java` | Every colour in the game, in one place. |
 | `game/src/main/java/.../render/Fonts.java` | Loads the two fonts. |
+| `game/src/main/java/.../render/TileRenderer.java` | Draws the tile grid. |
+| `game/src/main/java/.../render/CameraRig.java` | Follows the player, clamps to the stage, shakes. |
 | `game/src/main/java/.../ui/SkinFactory.java` | Builds the UI skin in code. |
+| `game/src/main/java/.../input/InputRouter.java` | Turns key presses into game actions. |
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
+| `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
+
+### How the game loop works
+
+The rules and the rendering run on two different clocks, and that split is
+what makes the game feel right.
+
+**The rules run on a fixed tick.** Every `GameConfig.TICK_SECONDS` (a
+sixtieth of a second) the world advances by one tick, no matter how fast the
+computer is. A snake moves on the same tick on a slow laptop as on a fast
+one, so the game is deterministic.
+
+**The renderer draws between ticks.** After each tick, the renderer knows how
+far through the next tick it is - that number is called `alpha`, from 0 to 1.
+It then draws the player part way between the tile they were on and the tile
+they are on:
+
+```java
+float tileX = Interpolation.linear.apply(previous.x(), current.x(), alpha);
+```
+
+That single line is the difference between a character that hops from tile
+to tile and one that glides. `Player` keeps both positions for exactly this
+reason.
+
+**The camera has its own viewport.** The world is drawn through its own
+camera, so the camera can shake, scroll and zoom without ever moving the
+menu or the HUD.
+
+### Two coordinate systems, one converter
+
+The grid counts rows from the top; the world counts upwards from the bottom.
+Mixing them up mirrors the whole stage, which is hard to spot by eye. So the
+conversion lives in `core`'s `StageGeometry` class, where it is unit tested,
+rather than being spread through the renderers.
 
 ### Why the UI skin is built in code
 
@@ -132,7 +180,7 @@ readable by `core` without any external library.
 | Milestone | Contents |
 |---|---|
 | 1 | **Done** - project setup, procedural art pipeline, code-built UI skin, main menu |
-| 2 | Grid, tiles, player movement, camera |
+| 2 | **Done** - grid, tiles, player movement, camera, first playable screen |
 | 3 | Level loading and diamonds |
 | 4 | Boulders and pits |
 | 5 | Keys, doors, switches and gates |
@@ -157,3 +205,5 @@ copied from any existing game.
   rules, put it in `game` instead.
 - Put new tunables in `core/.../GameConfig.java` rather than inline.
 - Comment *why* something is done, not *what* the code does.
+- Rules are tested in `core/src/test/`. The `core` module has no libGDX
+  dependency, so those tests run fast and never open a window.
