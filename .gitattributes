@@ -1,0 +1,13 @@
+# Keep line endings consistent across platforms.
+* text=auto eol=lf
+
+# Binary assets
+*.ttf binary
+*.otf binary
+*.png binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+
+# The Gradle wrapper jar must stay binary.
+gradle/wrapper/gradle-wrapper.jar binary

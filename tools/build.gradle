@@ -1,0 +1,22 @@
+// Developer-only tools. This module is NOT shipped to players.
+//
+// It contains gdx-tools, which gives us the TexturePacker (to build a single
+// tiles.atlas from individual PNGs) and Hiero (the bitmap font editor).
+// Both are desktop GUI tools and must never be a runtime dependency.
+
+plugins {
+    id 'application'
+}
+
+dependencies {
+    implementation "com.badlogicgames.gdx:gdx-tools:$gdxVersion"
+}
+
+// Convenience task so you can pack art into one atlas with:
+//   ./gradlew :tools:packAtlas
+tasks.register('packAtlas', JavaExec) {
+    group = 'build'
+    description = 'Packs assets/tiles/*.png into assets/atlases/tiles.atlas'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.diamondrush.tools.AtlasPacker'
+}

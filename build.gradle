@@ -1,0 +1,31 @@
+// Root build file.
+//
+// Note: modern libGDX has NO Gradle plugin. The old
+// "com.badlogicgames.gdx:gdx-gradle-plugin" artifact was removed after 1.9.9,
+// so everything below is plain Gradle + Maven coordinates.
+
+allprojects {
+    group = 'com.diamondrush'
+    version = project.projectVersion
+
+    repositories {
+        mavenCentral()
+        maven { url = 'https://jitpack.io' }
+    }
+}
+
+subprojects {
+    // `options.release` is used instead of sourceCompatibility so that we
+    // compile against a fixed Java API even when running on a newer JDK.
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 17
+        options.encoding = 'UTF-8'
+    }
+
+    tasks.withType(Test).configureEach {
+        useJUnitPlatform()
+        testLogging {
+            events 'passed', 'skipped', 'failed'
+        }
+    }
+}

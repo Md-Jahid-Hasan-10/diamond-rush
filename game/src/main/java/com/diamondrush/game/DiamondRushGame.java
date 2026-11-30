@@ -1,0 +1,104 @@
+package com.diamondrush.game;
+
+import com.badlogic.gdx.Game;
+import com.badlogic.gdx.Screen;
+import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.diamondrush.game.render.Assets;
+import com.diamondrush.game.render.Fonts;
+import com.diamondrush.game.screen.MainMenuScreen;
+import com.diamondrush.game.screen.ScreenManager;
+import com.diamondrush.game.ui.SkinFactory;
+
+/**
+ * The entry point of the game.
+ *
+ * <p>This class owns the things that live for the whole session: the
+ * {@link Assets} (our single art seam) and the {@link SkinFactory} that
+ * builds the UI skin from them. Everything else is a {@link Screen} that the
+ * {@link ScreenManager} swaps between.
+ *
+ * <p>Note that this class contains no LWJGL3 or Android specific code, so
+ * the same class will work on a phone once we add the Android launcher.
+ */
+public class DiamondRushGame extends Game {
+
+    private final Assets assets = new Assets();
+    private SkinFactory skinFactory;
+    private BitmapFont bodyFont;
+    private BitmapFont titleFont;
+    private ScreenManager screenManager;
+
+    @Override
+    public void create() {
+        // Two fonts: a pixel font for headings and a clean one for body text.
+        titleFont = Fonts.title(24);
+        bodyFont = Fonts.body(24);
+
+        skinFactory = new SkinFactory(bodyFont, titleFont);
+
+        // Load the sprite atlas if one has been packed. Until you draw real
+        // sprites this does nothing and the game uses its procedural art.
+        assets.loadAtlas();
+
+        screenManager = new ScreenManager(this);
+
+        // The main menu is where the game starts.
+        screenManager.setScreen(new MainMenuScreen(screenManager));
+    }
+
+    @Override
+    public void render() {
+        super.render();
+    }
+
+    @Override
+    public void dispose() {
+        if (screenManager != null) {
+            screenManager.dispose();
+        }
+        if (bodyFont != null) {
+            bodyFont.dispose();
+        }
+        if (titleFont != null) {
+            titleFont.dispose();
+        }
+        assets.dispose();
+    }
+
+    /**
+     * Switches screens through our own {@link ScreenManager} rather than
+     * libGDX's built-in one, so that the shared UI stage is disposed along
+     * with the screen that was using it.
+     */
+    @Override
+    public void setScreen(Screen screen) {
+        if (screenManager != null) {
+            screenManager.setScreen(screen);
+        } else {
+            super.setScreen(screen);
+        }
+    }
+
+    /** The single art seam. Ask it for art, never load a texture directly. */
+    public Assets assets() {
+        return assets;
+    }
+
+    /** The UI skin, built in code. */
+    public SkinFactory skinFactory() {
+        return skinFactory;
+    }
+
+    public BitmapFont bodyFont() {
+        return bodyFont;
+    }
+
+    public BitmapFont titleFont() {
+        return titleFont;
+    }
+
+    /** The screen manager, which owns the shared UI stage. */
+    public ScreenManager screenManager() {
+        return screenManager;
+    }
+}

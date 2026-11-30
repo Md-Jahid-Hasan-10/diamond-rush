@@ -1,0 +1,15 @@
+// The `core` module holds ALL game rules and data.
+//
+// It must stay free of libGDX so the rules can be unit tested on a plain JVM
+// with no graphics, no window and no native libraries. If you ever need a
+// graphics type here, put it in the `game` module instead.
+
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}

@@ -1,0 +1,74 @@
+package com.diamondrush.core;
+
+/**
+ * Every tunable number in the game lives here.
+ *
+ * <p>Having all the constants in one class means you can change the feel of
+ * the game (how fast the player walks, how long a spike stays out, how long
+ * the hammer takes to recharge) without hunting through the code for the
+ * magic number that controls it.
+ *
+ * <p>This class lives in {@code core} and has no libGDX dependency, so the
+ * rules can be unit tested without a graphics context.
+ */
+public final class GameConfig {
+
+    private GameConfig() {
+    }
+
+    // ---------------------------------------------------------------------
+    // Time
+    // ---------------------------------------------------------------------
+
+    /**
+     * The length of one game tick, in seconds.
+     *
+     * <p>The game logic runs in fixed steps of this length, no matter what
+     * the frame rate is. That keeps the rules deterministic: a snake always
+     * moves on the same tick regardless of whether the player's computer is
+     * fast or slow.
+     */
+    public static final float TICK_SECONDS = 1f / 60f;
+
+    /** How many ticks the player takes to walk from one tile to the next. */
+    public static final int STEP_TICKS = 10;
+
+    /** Ticks between snake movements. Higher means slower snakes. */
+    public static final int SNAKE_MOVE_TICKS = 14;
+
+    /**
+     * How long the hammer takes to recharge after a swing.
+     *
+     * <p>Without a cooldown the player could swing every single tick and
+     * kill any snake they stood next to, which makes snakes pointless.
+     */
+    public static final int HAMMER_COOLDOWN_TICKS = 30;
+
+    // ---------------------------------------------------------------------
+    // Spikes
+    // ---------------------------------------------------------------------
+
+    /** The full cycle of a timed spike: out, then away, then out again. */
+    public static final int SPIKE_PERIOD_TICKS = 120;
+
+    /**
+     * How many ticks before a spike fires it starts to warn the player.
+     *
+     * <p>A spike that appears with no warning is just a trap the player
+     * cannot react to. The warning turns it into a timing puzzle.
+     */
+    public static final int SPIKE_WARNING_TICKS = 20;
+
+    // ---------------------------------------------------------------------
+    // World
+    // ---------------------------------------------------------------------
+
+    /** The size of one tile, in world units. */
+    public static final float TILE_SIZE = 32f;
+
+    /** The width of the play area in tiles. */
+    public static final int STAGE_WIDTH_TILES = 20;
+
+    /** The height of the play area in tiles. */
+    public static final int STAGE_HEIGHT_TILES = 12;
+}

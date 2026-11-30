@@ -1,0 +1,5 @@
+rootProject.name = 'diamond-rush'
+
+include 'core'
+include 'game'
+include 'tools'

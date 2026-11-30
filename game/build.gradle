@@ -1,0 +1,44 @@
+// The `game` module is the libGDX client.
+//
+// IMPORTANT: everything in here must stay platform neutral. Desktop uses the
+// LWJGL3 backend, but when we add Android later the SAME classes in this
+// module will be reused by an `AndroidLauncher`. Only the launcher classes
+// under `lwjgl3/` may touch desktop-only APIs.
+
+plugins {
+    id 'application'
+}
+
+sourceSets.main.resources.srcDirs += [rootProject.file('assets').path]
+
+application {
+    mainClass = 'com.diamondrush.game.lwjgl3.DesktopLauncher'
+}
+
+dependencies {
+    implementation project(':core')
+
+    implementation "com.badlogicgames.gdx:gdx:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
+    // The natives are a *classifier* on the gdx-platform artifact, not a
+    // separate artifact.
+    implementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+
+    // FreeType renders a real .ttf into a BitmapFont at runtime, so the UI
+    // does not have to use the tiny built-in Arial-15 bitmap font.
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdxVersion"
+    implementation "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+
+    // The headless backend gives us mock graphics and mock file IO, so the
+    // graphics layer can be smoke tested without opening a window.
+    testImplementation "com.badlogicgames.gdx:gdx-backend-headless:$gdxVersion"
+    testImplementation "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// `./gradlew :game:run` starts the desktop client.
+run {
+    workingDir = rootProject.file('assets')
+}
