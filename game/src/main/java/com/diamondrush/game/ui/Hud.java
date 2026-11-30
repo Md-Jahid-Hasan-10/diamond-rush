@@ -49,6 +49,15 @@ public final class Hud {
      */
     private final Label safetyLabel;
 
+    /**
+     * The label that shows the hammer.
+     *
+     * <p>It says "space to swing" when the hammer is ready, and counts down
+     * while it is recharging. The player needs to see the cooldown, because
+     * a swing that does nothing is otherwise baffling.
+     */
+    private final Label hammerLabel;
+
     private final Image diamondIcon;
 
     /**
@@ -77,6 +86,7 @@ public final class Hud {
         counterLabel = new Label("0 / 0", counterStyle);
         placeLabel = new Label("", dimStyle);
         safetyLabel = new Label("", dimStyle);
+        hammerLabel = new Label("", dimStyle);
 
         Texture diamond = assets.diamond();
         diamondIcon = new Image(new TextureRegionDrawable(diamond));
@@ -100,6 +110,7 @@ public final class Hud {
         box.add(counterLabel).left().row();
         box.add(keyRow).left().row();
         box.add(safetyLabel).left().row();
+        box.add(hammerLabel).left().row();
         box.add(placeLabel).left();
 
         panel.add(box);
@@ -109,7 +120,7 @@ public final class Hud {
         hint.setSkin(skin);
         hint.setFillParent(true);
         hint.top().right().pad(12);
-        hint.add(new Label("WASD / arrows to move     ESC to pause", dimStyle));
+        hint.add(new Label("WASD / arrows to move     SPACE to swing     ESC to pause", dimStyle));
 
         uiStage.addActor(panel);
         uiStage.addActor(hint);
@@ -138,6 +149,27 @@ public final class Hud {
 
         updateKeys(state.heldKeys());
         updateSafety(state);
+        updateHammer(state);
+    }
+
+    /**
+     * Shows the hammer and its cooldown.
+     *
+     * <p>The label only appears once the player has the hammer. When it is
+     * recharging it counts down, so the player can see when the next swing
+     * will be ready rather than guessing.
+     */
+    private void updateHammer(StageState state) {
+        if (!state.hasHammer()) {
+            hammerLabel.setText("");
+            return;
+        }
+        int cooldown = state.hammer().cooldownTicksRemaining();
+        if (cooldown <= 0) {
+            hammerLabel.setText("hammer ready - SPACE to swing");
+        } else {
+            hammerLabel.setText("hammer recharging - " + cooldown);
+        }
     }
 
     /**

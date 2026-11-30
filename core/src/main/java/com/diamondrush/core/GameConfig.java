@@ -52,6 +52,15 @@ public final class GameConfig {
      */
     public static final int HAMMER_COOLDOWN_TICKS = 30;
 
+    /**
+     * How long the hammer swing animation lasts, in seconds.
+     *
+     * <p>This is only about how the swing looks. The swing itself happens
+     * the instant the player asks for it, so a slow animation never makes
+     * the game feel laggy.
+     */
+    public static final float HAMMER_SWING_SECONDS = 0.18f;
+
     // ---------------------------------------------------------------------
     // Death and respawning
     // ---------------------------------------------------------------------

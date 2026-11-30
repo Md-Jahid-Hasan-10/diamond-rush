@@ -5,6 +5,8 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Interpolation;
 import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Snake;
+import com.diamondrush.core.model.Direction;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
 import com.diamondrush.core.state.StageState;
@@ -69,6 +71,131 @@ public final class EntityRenderer {
         batch.setColor(1f, 1f, 1f, 1f);
 
         batch.draw(assets.boulder(), x + offset, y + offset, size, size);
+    }
+
+    // ---------------------------------------------------------------------
+    // Snakes and the hammer
+    // ---------------------------------------------------------------------
+
+    /**
+     * Draws the snakes.
+     *
+     * <p>A snake slides along its path using the same interpolation trick as
+     * the player, so it never jumps from one tile to the next. It also
+     * squashes slightly in the direction it is travelling, which makes the
+     * movement read as a slither rather than a slide.
+     *
+     * @param alpha how far through the current tick we are, from 0 to 1
+     */
+    public void drawSnakes(SpriteBatch batch, List<Snake> snakes,
+                           StageGeometry geometry, float alpha) {
+        for (Snake snake : snakes) {
+            drawSnake(batch, snake, geometry, alpha);
+        }
+    }
+
+    private void drawSnake(SpriteBatch batch, Snake snake,
+                           StageGeometry geometry, float alpha) {
+        Pos previous = snake.previousPosition();
+        Pos current = snake.position();
+
+        float tileX = Interpolation.linear.apply(previous.x(), current.x(), alpha);
+        float tileY = Interpolation.linear.apply(previous.y(), current.y(), alpha);
+
+        float x = geometry.worldX((int) Math.round(tileX));
+        float y = geometry.worldY(tileY);
+
+        // A shadow on the floor, like the boulder has.
+        Color shadow = Palette.toColor(Palette.shade(Palette.PIT, 1.6f));
+        batch.setColor(shadow.r, shadow.g, shadow.b, 0.4f);
+        batch.draw(assets.solid(0xFFFFFFFF),
+                x + tileSize * 0.18f, y + tileSize * 0.06f,
+                tileSize * 0.64f, tileSize * 0.14f);
+        batch.setColor(1f, 1f, 1f, 1f);
+
+        // The snake stretches a little along the direction it is travelling,
+        // which makes the slither read as a slither.
+        boolean moving = !previous.equals(current);
+        float stretch = moving ? 1.12f : 1f;
+        float squash = moving ? 0.92f : 1f;
+
+        float width = tileSize * stretch;
+        float height = tileSize * squash;
+        float offsetX = (tileSize - width) * 0.5f;
+        float offsetY = (tileSize - height) * 0.5f;
+
+        // A green glow, so the player can tell a snake from a boulder at a
+        // glance even in a dark room.
+        Color glow = Palette.toColor(Palette.SNAKE);
+        batch.setColor(glow.r, glow.g, glow.b, 0.20f);
+        batch.draw(assets.solid(0xFFFFFFFF),
+                x + tileSize * 0.06f, y + tileSize * 0.06f,
+                tileSize * 0.88f, tileSize * 0.88f);
+        batch.setColor(1f, 1f, 1f, 1f);
+
+        batch.draw(assets.snake(), x + offsetX, y + offsetY, width, height);
+    }
+
+    /**
+     * Draws the hammer lying on the floor.
+     *
+     * <p>Once the player has picked it up there is nothing here to draw, so
+     * this does nothing then.
+     */
+    public void drawHammerOnFloor(SpriteBatch batch, StageState state,
+                                  StageGeometry geometry) {
+        Pos pos = state.hammerOnFloor();
+        if (pos == null) {
+            return;
+        }
+        float x = geometry.worldX(pos.x());
+        float y = geometry.worldY(pos.y());
+
+        // A glow, so the hammer stands out from the floor.
+        Color glow = Palette.toColor(Palette.HAMMER);
+        batch.setColor(glow.r, glow.g, glow.b, 0.24f);
+        batch.draw(assets.solid(0xFFFFFFFF),
+                x + tileSize * 0.10f, y + tileSize * 0.10f,
+                tileSize * 0.80f, tileSize * 0.80f);
+        batch.setColor(1f, 1f, 1f, 1f);
+
+        batch.draw(assets.hammer(), x, y, tileSize, tileSize);
+    }
+
+    /**
+     * Draws the arc of a hammer swing.
+     *
+     * <p>The arc is drawn in the tile the player is facing. It fades out as
+     * it ages, so the swing reads as a quick flick rather than a permanent
+     * marker.
+     *
+     * @param progress how far through the swing we are, from 0 to 1
+     */
+    public void drawSwing(SpriteBatch batch, Pos target, Direction direction,
+                          StageGeometry geometry, float progress) {
+        if (target == null) {
+            return;
+        }
+        float x = geometry.worldX(target.x());
+        float y = geometry.worldY(target.y());
+
+        // The arc fades as the swing finishes, and grows a little as it
+        // reaches its peak.
+        float fade = 1f - progress;
+        float size = tileSize * (0.55f + progress * 0.45f);
+
+        Color swing = Palette.toColor(Palette.TEXT_GOLD);
+        batch.setColor(swing.r, swing.g, swing.b, 0.45f * fade);
+
+        // A wedge of light in the direction the player is facing.
+        float width = direction.isHorizontal() ? size : size * 0.55f;
+        float height = direction.isHorizontal() ? size * 0.55f : size;
+        float offsetX = (tileSize - width) * 0.5f;
+        float offsetY = (tileSize - height) * 0.5f;
+        batch.draw(assets.solid(0xFFFFFFFF),
+                x + offsetX, y + offsetY, width, height);
+
+        batch.setColor(1f, 1f, 1f, 1f);
     }
 
     // ---------------------------------------------------------------------

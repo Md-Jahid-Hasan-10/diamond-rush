@@ -1,0 +1,111 @@
+// The Coil Sanctum
+//
+// The sixth level introduces snakes and the hammer.
+//
+// A snake walks a fixed path, over and over. Touch one and the player dies.
+// The hammer is the answer: swing it at the tile you are facing and the
+// snake in that tile dies.
+//
+// The hammer has a cooldown. After a swing it needs a while to recharge, and
+// by the time it is ready the snake has moved on. That is the whole puzzle:
+// you cannot swing on every step, you have to pick your moment.
+//
+// The hammer also breaks a cracked wall. A cracked wall is a wall that gives
+// way to a swing and leaves ordinary floor behind.
+//
+//   #  wall          .  floor        (space) pit
+//   C  cracked wall
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+// ---------------------------------------------------------------- stage 1
+// One snake on a short path, and the hammer lying beside it.
+//
+// This room is deliberately almost empty. It is here to teach the two rules
+// that matter: a snake kills you on touch, and the hammer kills the snake.
+//
+// The snake walks back and forth along row 1. Walk towards it, wait for it
+// to come to you, and swing as it reaches the tile in front of you.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#..............#
+#..............#
+################
+
+player=1,1
+hammer=3,1
+snakes=9,1:9,1>10,1>11,1>12,1
+diamonds=13,3
+
+// ---------------------------------------------------------------- stage 2
+// A cracked wall, and a snake patrolling row 3.
+//
+// The cracked wall is at (8,2), so the way through row 2 is blocked. Get to
+// the tile on the far side of it, at (9,2), and swing. The wall breaks and
+// leaves ordinary floor behind.
+//
+// The player has to walk along row 1 to (9,1) and then step down, because
+// the wall is in the way on row 2. The snake is on row 3, so it never gets in
+// the way - but it does stand on the diamond at (9,3), so it has to be dealt
+// with before the player can pick it up.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #.......C......#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#.......C......#
+#..............#
+#..............#
+################
+
+player=1,1
+hammer=3,1
+snakes=9,3:9,3>11,3>13,3>11,3>9,3
+diamonds=9,3;13,1
+
+// ---------------------------------------------------------------- stage 3
+// Two snakes and one boulder.
+//
+// A boulder crushes a snake, so the player does not have to swing at all.
+// Push the boulder along row 3 into the snake on that row, and then walk
+// along row 1 past the other snake while it is on the far side of the room.
+//
+// The brazier is at the far end, so a death costs the walk back.
+//
+//   x:  012345678901234567
+// row:  ##################
+//       #................#
+//       #................#
+//       #................#
+//       #................#
+//       ##################
+@##################
+#................#
+#................#
+#................#
+#................#
+##################
+
+player=1,1
+checkpoints=15,1
+hammer=3,1
+boulders=5,3
+snakes=8,3;10,1:10,1>12,1>14,1
+diamonds=16,3;8,1

@@ -1,6 +1,7 @@
 package com.diamondrush.core.state;
 
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Snake;
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
 
@@ -39,8 +40,20 @@ public final class CheckpointSnapshot {
     /** Where each boulder was. */
     private final List<Pos> boulderPositions;
 
-    /** Where each snake was. */
+    /**
+     * Where each snake was, how far along its path it was, and which snake
+     * of the stage it was.
+     *
+     * <p>The position alone is not enough: a snake knows which tile of its
+     * patrol path it is on, and it has to carry on from the same place after
+     * a death. So the path index is recorded as well. The identity matters
+     * because a snake killed after the checkpoint must stay dead, so the
+     * snapshot has to say <i>which</i> snakes were alive rather than just
+     * how many.
+     */
     private final List<Pos> snakePositions;
+    private final List<Integer> snakePathIndices;
+    private final List<Integer> snakeIdentities;
 
     /** The checkpoints that had already been reached. */
     private final Set<Pos> activatedCheckpoints;
@@ -61,6 +74,10 @@ public final class CheckpointSnapshot {
     private final Set<String> openGates;
 
     private final boolean hasHammer;
+
+    /** Where the hammer was lying, if it was on the floor. */
+    private final Pos hammerOnFloor;
+
     private final boolean bossDefeated;
 
     /** The diamond counters, so the two-counter rule survives a death. */
@@ -75,7 +92,14 @@ public final class CheckpointSnapshot {
         for (Boulder boulder : state.boulders()) {
             boulderPositions.add(boulder.position());
         }
-        this.snakePositions = new ArrayList<>(state.snakes());
+        this.snakePositions = new ArrayList<>();
+        this.snakePathIndices = new ArrayList<>();
+        this.snakeIdentities = new ArrayList<>();
+        for (Snake snake : state.snakes()) {
+            snakePositions.add(snake.position());
+            snakePathIndices.add(snake.pathIndex());
+            snakeIdentities.add(snake.identity());
+        }
         this.activatedCheckpoints = new LinkedHashSet<>(state.activatedCheckpoints());
         this.heldKeys = new ArrayList<>(state.heldKeys());
         this.keysOnFloor = new LinkedHashMap<>(state.keysOnFloor());
@@ -83,6 +107,7 @@ public final class CheckpointSnapshot {
         this.openDoors = new LinkedHashSet<>(state.openDoors());
         this.openGates = new LinkedHashSet<>(state.openGates());
         this.hasHammer = state.hasHammer();
+        this.hammerOnFloor = state.hammerOnFloor();
         this.bossDefeated = state.bossDefeated();
         this.bankedDiamonds = state.diamonds().banked();
         this.diamondsSinceCheckpoint = state.diamonds().sinceCheckpoint();
@@ -115,14 +140,14 @@ public final class CheckpointSnapshot {
         state.setRemainingDiamonds(remainingDiamonds);
 
         state.setBoulderPositions(boulderPositions);
-        state.setSnakePositions(snakePositions);
+        state.setSnakePositions(snakePositions, snakePathIndices, snakeIdentities);
         state.setActivatedCheckpoints(activatedCheckpoints);
         state.setHeldKeys(heldKeys);
         state.setKeysOnFloor(keysOnFloor);
         state.setSwitchStates(switchStates);
         state.setOpenDoors(openDoors);
         state.setOpenGates(openGates);
-        state.setHasHammer(hasHammer);
+        state.setHammer(hasHammer, hammerOnFloor);
         state.setBossDefeated(bossDefeated);
 
         // The diamonds collected since the checkpoint are lost, and the

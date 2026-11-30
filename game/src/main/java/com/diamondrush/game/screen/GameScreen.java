@@ -86,6 +86,23 @@ public class GameScreen implements Screen {
     /** The direction the player asked for, consumed on the next tick. */
     private Direction queuedMove;
 
+    /** True when the player asked to swing the hammer, consumed on the next tick. */
+    private boolean queuedSwing;
+
+    /**
+     * How far through the hammer swing we are, from 0 to 1.
+     *
+     * <p>The swing is drawn in the tile the player is facing. It fades out as
+     * it finishes, so it reads as a quick flick.
+     */
+    private float swingProgress;
+
+    /** True while the swing is being drawn. */
+    private boolean swinging;
+
+    /** The tile the current swing is hitting. */
+    private Pos swingTarget;
+
     /** The dust and sparkles thrown up when something happens. */
     private final Particles particles = new Particles();
 
@@ -207,6 +224,10 @@ public class GameScreen implements Screen {
             manager.setScreen(new MainMenuScreen(manager));
             return;
         }
+        if (action == InputRouter.Action.SWING) {
+            queuedSwing = true;
+            return;
+        }
         Direction direction = InputRouter.directionOf(action);
         if (direction != null) {
             queuedMove = direction;
@@ -215,6 +236,13 @@ public class GameScreen implements Screen {
 
     /** Advances the world by one tick. */
     private void tick() {
+        // The hammer swings before the move, so a swing and a step asked for
+        // on the same frame happen in that order.
+        if (queuedSwing) {
+            queuedSwing = false;
+            swingHammer();
+        }
+
         // The state decides what the move means: walking into a boulder
         // pushes it, walking into a wall does nothing.
         state.tick(queuedMove);
@@ -281,8 +309,49 @@ public class GameScreen implements Screen {
                 case RESPAWNED -> {
                     cameraRig.shake(2f);
                 }
+                case HAMMER_PICKED_UP -> {
+                    cameraRig.shake(2f);
+                    sparkleAtPlayer();
+                }
+                case HAMMER_SWUNG -> {
+                    // A swing is a firm, flat knock rather than a rumble.
+                    cameraRig.shake(4f);
+                }
+                case SNAKE_KILLED -> {
+                    cameraRig.shake(6f);
+                    dustAtPlayer();
+                }
+                case WALL_BROKEN -> {
+                    cameraRig.shake(7f);
+                    dustAtPlayer();
+                }
+                case HAMMER_NOT_READY -> {
+                    // Nothing happens, but a small nudge says "not yet".
+                    cameraRig.shake(1f);
+                }
             }
         }
+    }
+
+    /**
+     * Swings the hammer at the tile the player is facing.
+     *
+     * <p>The rules decide what the swing hits. The screen only starts the
+     * animation, so the arc appears in the same place as the thing it hit.
+     */
+    private void swingHammer() {
+        if (!state.hasHammer()) {
+            return;
+        }
+        Pos target = state.player().position().offset(state.player().facing());
+        if (!state.swingHammer()) {
+            // The hammer is still recharging. The HUD shows the cooldown, so
+            // the player knows why nothing happened.
+            return;
+        }
+        swingTarget = target;
+        swingProgress = 0f;
+        swinging = true;
     }
 
     /**
@@ -363,8 +432,11 @@ public class GameScreen implements Screen {
         entityRenderer.drawGates(batch, state, geometry);
         entityRenderer.drawSwitchesAndGates(batch, state, geometry);
         entityRenderer.drawCheckpoints(batch, state, geometry);
+        entityRenderer.drawHammerOnFloor(batch, state, geometry);
         entityRenderer.drawBoulders(batch, state.boulders(), geometry, alpha);
+        entityRenderer.drawSnakes(batch, state.snakes(), geometry, alpha);
         drawPlayer(alpha);
+        drawSwing(delta);
 
         // The dust is drawn last, so it floats over everything. The batch
         // already has the world camera on it, so the dust lands where the
@@ -413,6 +485,25 @@ public class GameScreen implements Screen {
         batch.setColor(1f, 1f, 1f, 1f);
 
         batch.draw(assets.player(), x, y, GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+    }
+
+    /**
+     * Draws the arc of the hammer swing.
+     *
+     * <p>The arc lasts a fraction of a second and fades as it goes, so it
+     * reads as a quick flick rather than something stuck on the screen.
+     */
+    private void drawSwing(float delta) {
+        if (!swinging) {
+            return;
+        }
+        swingProgress += delta / GameConfig.HAMMER_SWING_SECONDS;
+        if (swingProgress >= 1f) {
+            swingProgress = 1f;
+            swinging = false;
+        }
+        entityRenderer.drawSwing(batch, swingTarget, state.player().facing(),
+                geometry, swingProgress);
     }
 
     private void drawHud() {

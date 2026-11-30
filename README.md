@@ -5,7 +5,7 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 6 complete** - checkpoints and respawn.
+**Milestone 7 complete** - snakes and the hammer.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
@@ -24,6 +24,14 @@ you start again if you die. Walk into a pit and the screen darkens, and a
 moment later you are back at the last brazier you lit. The diamonds you
 picked up after that brazier are gone, and they are back on the floor where
 they were. The ones you had already banked are still in the counter.
+
+The sixth level, *The Coil Sanctum*, introduces snakes and the hammer. A
+snake walks a fixed path, back and forth or round a loop, and it kills you on
+touch. The hammer is picked up by walking over it, and **Space** swings it at
+the tile you are facing, which kills the snake in that tile. The hammer has to
+recharge after a swing, so you cannot swing on every step - by the time it is
+ready the snake has moved on. The hammer also breaks cracked walls, and a
+boulder crushes a snake without any timing at all.
 
 ## Requirements
 
@@ -125,6 +133,8 @@ the procedural fallback. Nothing else in the codebase changes.
 | `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
 | `core/src/main/java/.../state/CheckpointSnapshot.java` | The frozen picture of a stage taken at a checkpoint. |
 | `core/src/main/java/.../entities/Boulder.java` | A boulder, and where it is right now. |
+| `core/src/main/java/.../entities/Snake.java` | A snake, and where it is on its patrol path. |
+| `core/src/main/java/.../entities/Hammer.java` | The hammer, and how long it has left to recharge. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
@@ -245,6 +255,34 @@ A **boulder** pushed onto a switch flips it too. That gives a level a puzzle
 the player cannot solve on foot: put a lever somewhere the player cannot
 reach, and the boulder becomes the key.
 
+### Snakes and the hammer
+
+A **snake** patrols a fixed path. It walks the path one tile at a time, and
+there are two kinds of path:
+
+- A **looping** path, where the last tile connects back to the first. The
+  snake walks the same way round forever.
+- An **open** path. The snake walks to the end, turns around and walks back.
+
+A snake **kills the player on touch**. There is no way to walk past one, so
+the player has to kill it first or wait for it to move on.
+
+The **hammer** is the answer to a snake. It is picked up by walking over it,
+and it kills a snake in the tile the player is facing. Press **Space** to
+swing.
+
+The hammer has a **cooldown**. After a swing it needs a while to recharge,
+and the HUD says how long is left. That is what keeps a snake dangerous: by
+the time the hammer is ready again, the snake has moved. The player has to
+pick their moment rather than swinging on every step.
+
+The hammer also **breaks a cracked wall**. A cracked wall is a wall that gives
+way to a swing and leaves ordinary floor behind, so the hammer opens up routes
+as well as killing snakes.
+
+A **boulder** crushes a snake too, which gives a level a way past a snake
+that the player does not have to time at all.
+
 ### Diamonds
 
 A diamond is picked up by standing on it, and it is counted once and once
@@ -261,9 +299,14 @@ would cost you the whole stage or just the last few steps.
 
 The first time the player stands on a checkpoint, the game takes a **snapshot**
 of the whole stage: the player's position, the diamonds still on the floor,
-the boulders, the keys, which doors are open, which switches are on. When the
-player dies, that snapshot is put back, and the player wakes up at the
-checkpoint with the stage exactly as it was.
+the boulders, the snakes, the hammer, the keys, which doors are open, which
+switches are on. When the player dies, that snapshot is put back, and the
+player wakes up at the checkpoint with the stage exactly as it was.
+
+A snake is recorded by **where** it was, **how far along its path** it was,
+and **which** snake it was. The path index matters because it decides which
+way the snake walks next, and the identity matters because a snake killed
+*after* the checkpoint must stay dead.
 
 The snapshot is **immutable**. The live state carries on changing after the
 checkpoint was reached, so if the snapshot shared those objects it would

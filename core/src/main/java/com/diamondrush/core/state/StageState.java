@@ -1,7 +1,9 @@
 package com.diamondrush.core.state;
 
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Hammer;
 import com.diamondrush.core.entities.Player;
+import com.diamondrush.core.entities.Snake;
 import com.diamondrush.core.level.SnakeSpec;
 import com.diamondrush.core.level.Stage;
 import com.diamondrush.core.model.Direction;
@@ -39,7 +41,23 @@ public final class StageState {
     private final List<Boulder> boulders = new ArrayList<>();
 
     /** Where the snakes are right now. */
-    private final List<Pos> snakes = new ArrayList<>();
+    private final List<Snake> snakes = new ArrayList<>();
+
+    /**
+     * The hammer, and where it is lying.
+     *
+     * <p>The hammer starts on the floor at {@code stage.hammer()} and moves
+     * into the player's hands when they walk over it.
+     */
+    private final Hammer hammer = new Hammer();
+
+    /**
+     * Where the hammer is on the floor, or null if it is not on the floor.
+     *
+     * <p>Once the player picks it up this is null, and it goes back to the
+     * starting tile when the player dies.
+     */
+    private Pos hammerOnFloor;
 
     /** Which checkpoints the player has reached. */
     private final Set<Pos> activatedCheckpoints = new LinkedHashSet<>();
@@ -69,9 +87,6 @@ public final class StageState {
 
     /** Gate ids that have been opened. */
     private final Set<String> openGates = new LinkedHashSet<>();
-
-    /** True once the player has picked the hammer up. */
-    private boolean hasHammer;
 
     /** True once the boss has been beaten. */
     private boolean bossDefeated;
@@ -130,7 +145,17 @@ public final class StageState {
         /** The player died. */
         PLAYER_DIED,
         /** The player was put back at the last checkpoint. */
-        RESPAWNED
+        RESPAWNED,
+        /** The player picked the hammer up. */
+        HAMMER_PICKED_UP,
+        /** The player swung the hammer. */
+        HAMMER_SWUNG,
+        /** The hammer killed a snake. */
+        SNAKE_KILLED,
+        /** The hammer broke a cracked wall. */
+        WALL_BROKEN,
+        /** The player tried to swing but the hammer was still recharging. */
+        HAMMER_NOT_READY
     }
 
     public StageState(Stage stage) {
@@ -147,9 +172,10 @@ public final class StageState {
         for (Pos pos : stage.boulders()) {
             boulders.add(new Boulder(pos));
         }
-        for (SnakeSpec spec : stage.snakes()) {
-            this.snakes.add(spec.start());
+        for (int i = 0; i < stage.snakes().size(); i++) {
+            this.snakes.add(new Snake(stage.snakes().get(i), i));
         }
+        this.hammerOnFloor = stage.hammer();
         for (String id : stage.switches().keySet()) {
             switchStates.put(id, Boolean.FALSE);
         }
@@ -183,8 +209,18 @@ public final class StageState {
     }
 
     /** Where the snakes are right now. */
-    public List<Pos> snakes() {
+    public List<Snake> snakes() {
         return Collections.unmodifiableList(snakes);
+    }
+
+    /** The snake on a particular tile, or null if there is none there. */
+    public Snake snakeAt(Pos pos) {
+        for (Snake snake : snakes) {
+            if (snake.position().equals(pos)) {
+                return snake;
+            }
+        }
+        return null;
     }
 
     public Set<Pos> activatedCheckpoints() {
@@ -238,7 +274,20 @@ public final class StageState {
     }
 
     public boolean hasHammer() {
-        return hasHammer;
+        return hammer.isHeld();
+    }
+
+    /** The hammer, so the renderer can draw it and the HUD can show it. */
+    public Hammer hammer() {
+        return hammer;
+    }
+
+    /**
+     * Where the hammer is lying on the floor, or null if the player is
+     * holding it or the stage has no hammer.
+     */
+    public Pos hammerOnFloor() {
+        return hammerOnFloor;
     }
 
     public boolean bossDefeated() {
@@ -455,12 +504,95 @@ public final class StageState {
         return flipSwitch(id);
     }
 
-    public void setHasHammer(boolean hasHammer) {
-        this.hasHammer = hasHammer;
-    }
-
     public void setBossDefeated(boolean bossDefeated) {
         this.bossDefeated = bossDefeated;
+    }
+
+    // ---------------------------------------------------------------------
+    // Snakes and the hammer
+    // ---------------------------------------------------------------------
+
+    /**
+     * Picks the hammer up if it is lying under the player.
+     *
+     * <p>The hammer leaves the floor and goes into the player's hands. It
+     * can only be picked up once, because it is no longer on the floor after
+     * that.
+     *
+     * @return true if the hammer was there to take
+     */
+    public boolean pickUpHammer(Pos pos) {
+        if (hammer.isHeld() || hammerOnFloor == null || !hammerOnFloor.equals(pos)) {
+            return false;
+        }
+        hammerOnFloor = null;
+        hammer.pickUp();
+        events.add(Event.HAMMER_PICKED_UP);
+        return true;
+    }
+
+    /**
+     * Swings the hammer at the tile the player is facing.
+     *
+     * <p>The swing hits one tile: the one in front of the player. It does
+     * two things, depending on what is there:
+     *
+     * <ul>
+     *   <li>A snake in that tile is killed.</li>
+     *   <li>A cracked wall in that tile is broken, and becomes ordinary
+     *       floor the player can walk through.</li>
+     * </ul>
+     *
+     * <p>The swing only happens if the hammer is ready. After a swing the
+     * hammer needs {@link GameConfig#HAMMER_COOLDOWN_TICKS} ticks to
+     * recharge, which is what makes a snake a real threat: by the time the
+     * hammer is ready again, the snake has moved.
+     *
+     * @return true if the hammer swung
+     */
+    public boolean swingHammer() {
+        if (!hammer.isHeld()) {
+            return false;
+        }
+        if (!hammer.trySwing()) {
+            // The hammer is still recharging. The renderer shows the
+            // cooldown, so the player knows why nothing happened.
+            events.add(Event.HAMMER_NOT_READY);
+            return false;
+        }
+        events.add(Event.HAMMER_SWUNG);
+
+        Pos target = player.position().offset(player.facing());
+        if (!grid.contains(target)) {
+            return true;
+        }
+
+        Snake snake = snakeAt(target);
+        if (snake != null) {
+            snakes.remove(snake);
+            events.add(Event.SNAKE_KILLED);
+            return true;
+        }
+
+        if (grid.tileAt(target) == Tile.CRACKED_WALL) {
+            // The wall breaks and the tile becomes ordinary floor.
+            grid.setTile(target, Tile.FLOOR);
+            events.add(Event.WALL_BROKEN);
+        }
+        return true;
+    }
+
+    /**
+     * Checks whether a snake has caught the player.
+     *
+     * <p>A snake kills the player on touch. There is no way to walk past
+     * one - the player has to kill it with the hammer first, or wait for it
+     * to move on.
+     */
+    private void checkForSnakeContact() {
+        if (snakeAt(player.position()) != null) {
+            die();
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -509,8 +641,9 @@ public final class StageState {
         }
 
         // An enemy in the way is crushed, which clears the way.
-        if (snakes.contains(beyond)) {
-            snakes.remove(beyond);
+        Snake crushed = snakeAt(beyond);
+        if (crushed != null) {
+            snakes.remove(crushed);
             events.add(Event.BOULDER_CRUSHED_ENEMY);
         }
 
@@ -596,6 +729,7 @@ public final class StageState {
         for (Boulder boulder : boulders) {
             boulder.tick();
         }
+        hammer.tick();
         ticksElapsed++;
 
         // Standing on a diamond picks it up. The state does the counting, so
@@ -606,6 +740,9 @@ public final class StageState {
         pickUpKey(player.position());
         flipSwitchAt(player.position());
 
+        // Standing on the hammer picks it up.
+        pickUpHammer(player.position());
+
         // Standing on a checkpoint banks the diamonds and takes a snapshot.
         if (stage.checkpoints().contains(player.position())) {
             activateCheckpoint(player.position());
@@ -614,6 +751,17 @@ public final class StageState {
         // Death is checked last, so a player who reaches a checkpoint on the
         // same tile as a pit banks their diamonds before they die.
         checkForDeath();
+
+        // A snake catches the player after the tile checks, so a player who
+        // walks into a pit and a snake on the same tick dies of the pit.
+        checkForSnakeContact();
+
+        // The snakes move last, after everything has been checked. A player
+        // who steps onto a snake has to die there and then, rather than
+        // watch it slither off before the check gets to them.
+        for (Snake snake : snakes) {
+            snake.tick();
+        }
     }
 
     /** Advances the stage by one tick without the player moving. */
@@ -719,10 +867,48 @@ public final class StageState {
         }
     }
 
-    /** Puts the snakes back where they were. */
-    public void setSnakePositions(List<Pos> positions) {
+    /**
+     * Puts the hammer back as it was.
+     *
+     * <p>The hammer either was in the player's hands or it was lying on the
+     * floor. A snapshot taken before the pickup restores it to the floor, so
+     * the player can pick it up again.
+     */
+    public void setHammer(boolean held, Pos onFloor) {
+        hammer.reset();
+        if (held) {
+            hammer.pickUp();
+            this.hammerOnFloor = null;
+        } else {
+            this.hammerOnFloor = onFloor;
+        }
+    }
+
+    /**
+     * Puts the snakes back where they were.
+     *
+     * <p>The snakes are rebuilt from the stage's own specs, so each one keeps
+     * its patrol path, and then moved back to the tile it was on. The path
+     * index matters as much as the position: it is what decides where in its
+     * patrol the snake was, and so which way it walks next. The identity
+     * says which snake of the stage this is, so a snake that was killed
+     * before the checkpoint stays dead.
+     */
+    public void setSnakePositions(List<Pos> positions, List<Integer> pathIndices,
+                                  List<Integer> identities) {
         snakes.clear();
-        snakes.addAll(positions);
+        List<SnakeSpec> specs = stage.snakes();
+        int count = Math.min(positions.size(),
+                Math.min(pathIndices.size(), identities.size()));
+        for (int i = 0; i < count; i++) {
+            int identity = identities.get(i);
+            if (identity < 0 || identity >= specs.size()) {
+                continue;
+            }
+            Snake snake = new Snake(specs.get(identity), identity);
+            snake.restoreTo(pathIndices.get(i), positions.get(i));
+            snakes.add(snake);
+        }
     }
 
     /** Sets the checkpoints the player has reached. */
