@@ -5,6 +5,7 @@ import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.diamondrush.game.render.Assets;
 import com.diamondrush.game.render.Fonts;
+import com.diamondrush.game.level.LevelCatalogue;
 import com.diamondrush.game.screen.MainMenuScreen;
 import com.diamondrush.game.screen.ScreenManager;
 import com.diamondrush.game.ui.SkinFactory;
@@ -27,6 +28,7 @@ public class DiamondRushGame extends Game {
     private BitmapFont bodyFont;
     private BitmapFont titleFont;
     private ScreenManager screenManager;
+    private LevelCatalogue levels;
 
     @Override
     public void create() {
@@ -39,6 +41,10 @@ public class DiamondRushGame extends Game {
         // Load the sprite atlas if one has been packed. Until you draw real
         // sprites this does nothing and the game uses its procedural art.
         assets.loadAtlas();
+
+        // Find and load the level files. A level that fails to load is
+        // reported on the level select screen rather than stopping the game.
+        levels = new LevelCatalogue(LevelCatalogue.LEVEL_FOLDER);
 
         screenManager = new ScreenManager(this);
 
@@ -100,5 +106,10 @@ public class DiamondRushGame extends Game {
     /** The screen manager, which owns the shared UI stage. */
     public ScreenManager screenManager() {
         return screenManager;
+    }
+
+    /** The levels that were loaded from the levels folder. */
+    public LevelCatalogue levels() {
+        return levels;
     }
 }

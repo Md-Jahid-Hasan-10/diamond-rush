@@ -1,0 +1,123 @@
+package com.diamondrush.game.ui;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.ui.Image;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import com.diamondrush.core.state.DiamondCounter;
+import com.diamondrush.core.state.StageState;
+import com.diamondrush.game.render.Assets;
+import com.diamondrush.game.render.Palette;
+
+/**
+ * The heads-up display: the diamond counter, and where the player is.
+ *
+ * <p>The counter shows two numbers: the diamonds collected so far, and how
+ * many of them are in this level in total. The player can always see how
+ * many are still out there.
+ *
+ * <p>The counter is drawn with the same diamond art as the diamonds in the
+ * world, so the number on screen and the gems on the floor look like the same
+ * thing.
+ */
+public final class Hud {
+
+    /** The label that shows "collected / total". */
+    private final Label counterLabel;
+
+    /** The label that shows the level and stage names. */
+    private final Label titleLabel;
+
+    /** The label that shows where the player is standing. */
+    private final Label placeLabel;
+
+    private final Image diamondIcon;
+
+    private final Table panel;
+
+    public Hud(Stage uiStage, Skin skin, Assets assets) {
+        Label.LabelStyle counterStyle =
+                skin.get("label", Label.LabelStyle.class);
+        Label.LabelStyle dimStyle =
+                skin.get("labelDim", Label.LabelStyle.class);
+        Label.LabelStyle titleStyle =
+                skin.get("heading", Label.LabelStyle.class);
+
+        titleLabel = new Label("", titleStyle);
+        counterLabel = new Label("0 / 0", counterStyle);
+        placeLabel = new Label("", dimStyle);
+
+        Texture diamond = assets.diamond();
+        diamondIcon = new Image(new TextureRegionDrawable(diamond));
+        // The diamond art is a square; the icon is a bit smaller so the
+        // number stays the thing you look at.
+        diamondIcon.setSize(18f, 18f);
+
+        panel = new Table();
+        panel.setSkin(skin);
+        panel.setFillParent(true);
+        panel.top().left().pad(12);
+
+        Table box = new Table();
+        box.setSkin(skin);
+        box.add(titleLabel).left().row();
+        box.add(diamondIcon).padRight(6);
+        box.add(counterLabel).left().row();
+        box.add(placeLabel).left();
+
+        panel.add(box);
+
+        // The hint about the controls goes in the opposite corner.
+        Table hint = new Table();
+        hint.setSkin(skin);
+        hint.setFillParent(true);
+        hint.top().right().pad(12);
+        hint.add(new Label("WASD / arrows to move     ESC to pause", dimStyle));
+
+        uiStage.addActor(panel);
+        uiStage.addActor(hint);
+    }
+
+    /**
+     * Updates the display from the current state of the stage.
+     *
+     * @param state the stage being played
+     * @param total how many diamonds the whole level has, across all stages
+     */
+    public void update(StageState state, int total) {
+        DiamondCounter diamonds = state.diamonds();
+        counterLabel.setText(diamonds.total() + " / " + total);
+        titleLabel.setText(state.stage().name());
+        placeLabel.setText("tile " + state.player().position().x()
+                + ", " + state.player().position().y());
+
+        // The icon glows a little brighter while diamonds are still lying
+        // about, which is a cheap way to say "there is more to find".
+        if (diamonds.total() >= total) {
+            diamondIcon.setColor(Palette.toColor(Palette.TEXT_GOLD));
+        } else {
+            diamondIcon.setColor(Color.WHITE);
+        }
+    }
+
+    /** The table holding the counter. Exposed so it can be moved in tests. */
+    public Actor root() {
+        return panel;
+    }
+
+    /** The text of the counter, for tests. */
+    public String counterText() {
+        return counterLabel.getText().toString();
+    }
+
+    /** The drawable of the diamond icon, for tests. */
+    public Drawable diamondDrawable() {
+        return diamondIcon.getDrawable();
+    }
+}

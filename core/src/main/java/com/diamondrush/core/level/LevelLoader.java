@@ -1,0 +1,350 @@
+package com.diamondrush.core.level;
+
+import com.diamondrush.core.model.Grid;
+import com.diamondrush.core.model.Pos;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reads a level from plain text.
+ *
+ * <p>The format is designed to be edited by hand in a text editor. It has
+ * two parts: the grid of tiles, and a list of {@code key=value} settings.
+ *
+ * <pre>
+ * # Ashen Gate
+ * name=Ashen Gate
+ *
+ * @@@@@@@@@@@@@@@@@@@@&ensp;
+ * @..........@.........&ensp;
+ * @..........@.........&ensp;
+ * @@@@@@@@@@@@@@@@@@@@&ensp;
+ *
+ * player=1,1
+ * diamonds=3,1;5,1
+ * keys=red:8,2
+ * doors=red:15,2
+ * </pre>
+ *
+ * <p>The grid is one line per row, one character per tile. A leading
+ * {@code @} marks the start of the grid, so a level can have as many stages
+ * as it likes. Each stage gets its own block of settings, and the settings
+ * belong to the stage whose grid they follow.
+ *
+ * <p>Positions are {@code x,y} and always count from the top left of the
+ * grid, which is the same way the grid is written.
+ */
+public final class LevelLoader {
+
+    /** The character that marks the start of a grid. */
+    private static final char GRID_MARKER = '@';
+
+    private LevelLoader() {
+    }
+
+    /**
+     * Loads a level from a string.
+     *
+     * <p>The settings may come before or after the grid. The stage is built
+     * when the next grid starts, or at the end of the file, whichever comes
+     * first. That way the settings are always known before the stage is
+     * created, whatever order the author wrote them in.
+     *
+     * @throws LevelFormatException if the text is not a valid level
+     */
+    public static Level load(String text) {
+        List<String> lines = splitIntoLines(text);
+
+        String levelName = "Unnamed";
+        List<Stage> stages = new ArrayList<>();
+
+        // The settings we have read but not yet attached to a stage.
+        Map<String, String> pending = new LinkedHashMap<>();
+        List<String> gridRows = new ArrayList<>();
+
+        for (String rawLine : lines) {
+            String line = stripComment(rawLine).trim();
+
+            if (line.isEmpty()) {
+                continue;
+            }
+
+            if (line.charAt(0) == GRID_MARKER) {
+                // The marker goes on the first row of a grid. Seeing it again
+                // means a new stage begins, so the one we have been reading
+                // is finished and we can build it.
+                if (!gridRows.isEmpty()) {
+                    stages.add(buildStage(levelName, stages.size(), gridRows, pending));
+                    pending = new LinkedHashMap<>();
+                    gridRows = new ArrayList<>();
+                }
+                String afterMarker = line.substring(1).trim();
+                if (!afterMarker.isEmpty()) {
+                    gridRows.add(afterMarker);
+                }
+                continue;
+            }
+
+            if (isGridRow(line)) {
+                gridRows.add(line);
+                continue;
+            }
+
+            int separator = line.indexOf(LevelFormat.SEPARATOR);
+            if (separator < 0) {
+                throw new LevelFormatException(
+                        "Expected a key=value line but found: '" + line + "'");
+            }
+            String key = line.substring(0, separator).trim().toLowerCase();
+            String value = line.substring(separator + 1).trim();
+
+            if (key.equals(LevelFormat.KEY_NAME)) {
+                levelName = value;
+                continue;
+            }
+            pending.put(key, value);
+        }
+
+        // The last stage has no following grid marker to close it.
+        if (!gridRows.isEmpty()) {
+            stages.add(buildStage(levelName, stages.size(), gridRows, pending));
+        }
+
+        if (stages.isEmpty()) {
+            throw new LevelFormatException("The level contains no stages");
+        }
+
+        Level level = new Level(levelName);
+        for (Stage stage : stages) {
+            level.addStage(stage);
+        }
+        return level;
+    }
+
+    /** Builds one stage from its grid rows and settings. */
+    private static Stage buildStage(String levelName, int index,
+                                    List<String> rows, Map<String, String> settings) {
+        Grid grid = buildGrid(levelName, index, rows);
+
+        Pos playerStart = readSinglePosition(settings, LevelFormat.KEY_PLAYER, grid, "the player start");
+        if (playerStart == null) {
+            throw new LevelFormatException(
+                    "Stage " + (index + 1) + " of '" + levelName + "' has no player start");
+        }
+
+        Stage stage = new Stage(levelName + " " + (index + 1), grid, playerStart);
+
+        for (Pos pos : readPositionList(settings, LevelFormat.KEY_DIAMONDS)) {
+            stage.addDiamond(pos);
+        }
+        for (Pos pos : readPositionList(settings, LevelFormat.KEY_BOULDERS)) {
+            stage.addBoulder(pos);
+        }
+        for (Pos pos : readPositionList(settings, LevelFormat.KEY_CHECKPOINTS)) {
+            stage.addCheckpoint(pos);
+        }
+
+        readColoured(settings, LevelFormat.KEY_KEYS, stage::addKey);
+        readColoured(settings, LevelFormat.KEY_DOORS, stage::addDoor);
+        readColoured(settings, LevelFormat.KEY_SWITCHES, stage::addSwitch);
+        readColoured(settings, LevelFormat.KEY_GATES, stage::addGate);
+
+        stage.setHammer(readSinglePosition(settings, LevelFormat.KEY_HAMMER, grid, "the hammer"));
+        stage.setBoss(readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss"));
+        stage.setExit(readSinglePosition(settings, LevelFormat.KEY_EXIT, grid, "the exit"));
+
+        for (SnakeSpec spec : readSnakes(settings, grid)) {
+            stage.addSnake(spec);
+        }
+
+        return stage;
+    }
+
+    /**
+     * Builds the grid, turning any complaint into a level format error.
+     *
+     * <p>The grid itself knows nothing about level files, so it throws a
+     * plain argument error. The person reading the message is editing a
+     * level file, so we add which stage the problem is in.
+     */
+    private static Grid buildGrid(String levelName, int index, List<String> rows) {
+        try {
+            return new Grid(rows, LevelFormat.TILE_LEGEND);
+        } catch (IllegalArgumentException e) {
+            throw new LevelFormatException(
+                    "Stage " + (index + 1) + " of '" + levelName + "': " + e.getMessage());
+        }
+    }
+
+    /**
+     * Reads a list of positions, separated by semicolons.
+     *
+     * @return the positions, or an empty list if the key is missing
+     */
+    private static List<Pos> readPositionList(Map<String, String> settings, String key) {
+        List<Pos> positions = new ArrayList<>();
+        String value = settings.get(key);
+        if (value == null || value.isEmpty()) {
+            return positions;
+        }
+        for (String part : value.split(";")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                positions.add(parsePosition(trimmed, key));
+            }
+        }
+        return positions;
+    }
+
+    /**
+     * Reads a single position, checking that it is on the grid.
+     *
+     * @return the position, or null if the key is missing
+     */
+    private static Pos readSinglePosition(Map<String, String> settings, String key,
+                                          Grid grid, String what) {
+        String value = settings.get(key);
+        if (value == null || value.isEmpty()) {
+            return null;
+        }
+        Pos pos = parsePosition(value.trim(), key);
+        if (!grid.contains(pos)) {
+            throw new LevelFormatException(
+                    "The position for " + what + " (" + pos + ") is outside the grid");
+        }
+        return pos;
+    }
+
+    /**
+     * Reads positions that have a name in front of them, like
+     * {@code red:4,2}. The name is a colour for keys and doors, and an id
+     * for switches and gates.
+     */
+    private static void readColoured(Map<String, String> settings, String key,
+                                     java.util.function.BiConsumer<String, Pos> sink) {
+        String value = settings.get(key);
+        if (value == null || value.isEmpty()) {
+            return;
+        }
+        for (String part : value.split(";")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            int colon = trimmed.indexOf(':');
+            if (colon < 0) {
+                throw new LevelFormatException(
+                        "Expected " + key + " entries to look like 'name:x,y' but found: '"
+                                + trimmed + "'");
+            }
+            String name = trimmed.substring(0, colon).trim();
+            Pos pos = parsePosition(trimmed.substring(colon + 1).trim(), key);
+            sink.accept(name, pos);
+        }
+    }
+
+    /**
+     * Reads the snakes.
+     *
+     * <p>Each snake is written as {@code x,y} for its start, optionally
+     * followed by {@code :} and a patrol path made of {@code >} separated
+     * tiles. A path that returns to its starting tile loops.
+     */
+    private static List<SnakeSpec> readSnakes(Map<String, String> settings, Grid grid) {
+        List<SnakeSpec> snakes = new ArrayList<>();
+        String value = settings.get(LevelFormat.KEY_SNAKES);
+        if (value == null || value.isEmpty()) {
+            return snakes;
+        }
+        for (String part : value.split(";")) {
+            String trimmed = part.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            int colon = trimmed.indexOf(':');
+            if (colon < 0) {
+                // A snake with no path just sits where it was put, but it
+                // still needs a path of at least one tile.
+                Pos start = parsePosition(trimmed, LevelFormat.KEY_SNAKES);
+                snakes.add(new SnakeSpec(start, List.of(start), false));
+                continue;
+            }
+            Pos start = parsePosition(trimmed.substring(0, colon).trim(),
+                    LevelFormat.KEY_SNAKES);
+            List<Pos> path = new ArrayList<>();
+            for (String step : trimmed.substring(colon + 1).split(">")) {
+                String trimmedStep = step.trim();
+                if (!trimmedStep.isEmpty()) {
+                    path.add(parsePosition(trimmedStep, LevelFormat.KEY_SNAKES));
+                }
+            }
+            // A snake with no path just sits where it was put.
+            if (path.isEmpty()) {
+                path.add(start);
+            }
+            boolean loops = path.get(path.size() - 1).equals(start) && path.size() > 1;
+            if (loops) {
+                // The closing tile is the start again, so we do not need it
+                // twice.
+                path.remove(path.size() - 1);
+            }
+            snakes.add(new SnakeSpec(start, path, loops));
+        }
+        return snakes;
+    }
+
+    /** Parses a position written as {@code x,y}. */
+    private static Pos parsePosition(String text, String key) {
+        int comma = text.indexOf(',');
+        if (comma < 0) {
+            throw new LevelFormatException(
+                    "Expected a position like 'x,y' for " + key + " but found: '" + text + "'");
+        }
+        try {
+            int x = Integer.parseInt(text.substring(0, comma).trim());
+            int y = Integer.parseInt(text.substring(comma + 1).trim());
+            return new Pos(x, y);
+        } catch (NumberFormatException e) {
+            throw new LevelFormatException(
+                    "Expected a position like 'x,y' for " + key + " but found: '" + text + "'");
+        }
+    }
+
+    /** Splits the text into lines, handling both kinds of line ending. */
+    private static List<String> splitIntoLines(String text) {
+        List<String> lines = new ArrayList<>();
+        for (String line : text.split("\r\n|\n|\r", -1)) {
+            lines.add(line);
+        }
+        return lines;
+    }
+
+    /**
+     * True if a line looks like a row of tiles rather than a setting.
+     *
+     * <p>Settings always have an equals sign, so a line without one is a
+     * grid row. We do not check that every character is a known tile here,
+     * because a bad character should be reported by the grid itself, which
+     * can say which stage and which tile it was.
+     */
+    private static boolean isGridRow(String line) {
+        return line.indexOf(LevelFormat.SEPARATOR) < 0;
+    }
+
+    /**
+     * Removes a comment from a line.
+     *
+     * <p>Comments run to the end of the line. There are no escape sequences,
+     * because a level file never needs one.
+     */
+    private static String stripComment(String line) {
+        int comment = line.indexOf(LevelFormat.COMMENT);
+        if (comment < 0) {
+            return line;
+        }
+        return line.substring(0, comment);
+    }
+}

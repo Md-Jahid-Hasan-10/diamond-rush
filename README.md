@@ -3,16 +3,14 @@
 A tile-based puzzle-adventure game about exploring sunken temples. Original
 game, original art, original levels. Built with Java 17+ and libGDX.
 
-<!-- Replace this paragraph once the game actually has levels. -->
-
 ## Status
 
-**Milestone 2 complete** - the grid, the player, the camera and the first
-playable screen.
+**Milestone 3 complete** - levels are loaded from data files, and the diamond
+counter works.
 
-Press **PLAY** on the menu and you can walk around a stone room. The
-character slides smoothly from tile to tile, the camera follows and stops at
-the edges of the stage, and the walls cast shadows onto the floor.
+Press **PLAY** on the menu and you can walk around a real level, pick the
+diamonds up off the floor, and watch the counter in the corner. The level
+select screen lists the levels found in `assets/levels/`.
 
 ## Requirements
 
@@ -104,8 +102,15 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../ui/SkinFactory.java` | Builds the UI skin in code. |
 | `game/src/main/java/.../input/InputRouter.java` | Turns key presses into game actions. |
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
+| `game/src/main/java/.../ui/Hud.java` | The diamond counter and the stage name. |
+| `game/src/main/java/.../level/LevelCatalogue.java` | Finds and loads the level files. |
+| `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
+| `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
+| `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
+| `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
+| `assets/levels/` | The level files, one `.txt` per level. |
 
 ### How the game loop works
 
@@ -164,16 +169,106 @@ renderer needs to change.
 
 ## Adding a new level
 
-Levels will be plain text files in `assets/levels/`, one per level. The format
-will be documented here once Milestone 3 introduces the loader. The short
-version of the plan:
+Levels are plain text files in `assets/levels/`, one file per level. **To add
+a level, drop a new `.txt` file into that folder.** The game finds the files
+itself, sorts them by name, and the new level appears on the level select
+screen. There is no list to edit and no code to change.
 
-- A grid of characters, one character per tile
-- A set of `key=value` lines listing objects and their positions
-- A set of rules linking objects (which switch opens which gate)
+A level file has two parts: a grid of tiles, and a set of `key=value` settings.
 
-The format is designed to be edited by hand in a plain text editor, and it is
-readable by `core` without any external library.
+```text
+// Ashen Gate
+name=Ashen Gate
+
+@################
+#..............#
+#..............#
+################
+
+player=1,2
+diamonds=6,4;8,4
+```
+
+### The grid
+
+The grid is one line per row, one character per tile. The first row of each
+grid starts with `@`, which marks where the grid begins - everything after it
+on that line is the first row of tiles.
+
+A second `@` starts a second stage, so one file can hold a whole level made
+of several stages. Each stage has its own settings, and the settings belong to
+the stage whose grid they follow. Settings may also be written *before* the
+grid; the loader reads the whole file first and works out which settings
+belong to which stage.
+
+The characters are:
+
+| Character | Tile |
+|---|---|
+| `#` | Wall |
+| `.` | Floor (walkable) |
+| *(space)* | Pit |
+| `^` | Spikes, always out |
+| `%` | Spikes, on a timer |
+| `C` | Cracked wall (the hammer breaks it) |
+| `/` | Gate, closed |
+| `\|` | Gate, open |
+| `D` | Door, closed |
+| `E` | Door, open |
+
+All the rows of a grid must be the same length.
+
+### Positions
+
+Positions are written `x,y` and always count from the **top left** of the
+grid, the same way the grid is written. So the top-left tile is `0,0` and the
+tile to its right is `1,0`.
+
+Several objects at once are separated with `;`:
+
+```text
+diamonds=6,4;8,4;11,2
+```
+
+### The settings
+
+| Setting | Meaning |
+|---|---|
+| `name=` | The name of the level, shown on the level select screen |
+| `player=` | Where the player starts. Required. |
+| `diamonds=` | Where the diamonds are |
+| `boulders=` | Where the boulders start |
+| `snakes=` | Where the snakes start, with their patrol paths |
+| `keys=` | Keys, written `colour:x,y` |
+| `doors=` | Doors, written `colour:x,y` |
+| `switches=` | Switches, written `name:x,y` |
+| `gates=` | Gates, written `name:x,y` - the name links a switch to its gate |
+| `checkpoints=` | Where the checkpoints are |
+| `hammer=` | Where the hammer is |
+| `boss=` | Where the boss is |
+| `exit=` | Where the exit is |
+
+A snake's path is written after its start position, with `>` between the
+tiles. If the path returns to its starting tile the snake walks in a loop; if
+it does not, the snake walks back and forth along the path.
+
+```text
+snakes=6,3:6,3>7,3>8,3>7,3
+```
+
+### Comments
+
+Anything after `//` is a comment and is ignored. Note that it is **two**
+slashes, not one: a single `#` is the wall character, and cutting comments at
+a single character would cut every wall row in half.
+
+### Checking your work
+
+The level files that ship with the game are covered by
+`core/src/test/.../SampleLevelsTest.java`, which loads every one of them and
+fails the build if a file is broken. That catches typos such as a ragged grid
+or a diamond placed off the edge of the map, before a player ever reaches the
+level.
 
 ## Roadmap
 
@@ -181,7 +276,7 @@ readable by `core` without any external library.
 |---|---|
 | 1 | **Done** - project setup, procedural art pipeline, code-built UI skin, main menu |
 | 2 | **Done** - grid, tiles, player movement, camera, first playable screen |
-| 3 | Level loading and diamonds |
+| 3 | **Done** - level loading from data files, diamonds, the diamond counter |
 | 4 | Boulders and pits |
 | 5 | Keys, doors, switches and gates |
 | 6 | Checkpoints and respawn |
