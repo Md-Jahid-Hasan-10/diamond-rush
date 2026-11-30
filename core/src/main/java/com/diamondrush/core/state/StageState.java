@@ -1,10 +1,13 @@
 package com.diamondrush.core.state;
 
+import com.diamondrush.core.entities.Boulder;
 import com.diamondrush.core.entities.Player;
 import com.diamondrush.core.level.SnakeSpec;
 import com.diamondrush.core.level.Stage;
+import com.diamondrush.core.model.Direction;
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
+import com.diamondrush.core.model.Tile;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,8 +35,8 @@ public final class StageState {
     /** Diamonds that are still lying on the floor. */
     private final Set<Pos> remainingDiamonds = new LinkedHashSet<>();
 
-    /** Where the boulders are right now. */
-    private final List<Pos> boulders = new ArrayList<>();
+    /** The boulders, and where they are right now. */
+    private final List<Boulder> boulders = new ArrayList<>();
 
     /** Where the snakes are right now. */
     private final List<Pos> snakes = new ArrayList<>();
@@ -65,12 +68,33 @@ public final class StageState {
     /** Ticks since the stage began, used for the level timer. */
     private int ticksElapsed;
 
+    /**
+     * What happened on the last tick that the renderer wants to react to.
+     *
+     * <p>The rules do not draw anything, so they report events like "a
+     * boulder landed in a pit" and the renderer decides what that should look
+     * like. That keeps the rules free of graphics.
+     */
+    private final List<Event> events = new ArrayList<>();
+
+    /** The things that can happen during a tick. */
+    public enum Event {
+        /** A boulder was pushed into a pit, filling it. */
+        BOULDER_FILLED_PIT,
+        /** A boulder rolled into an enemy and crushed it. */
+        BOULDER_CRUSHED_ENEMY,
+        /** The player stepped onto a diamond. */
+        DIAMOND_COLLECTED
+    }
+
     public StageState(Stage stage) {
         this.stage = stage;
         this.grid = stage.grid();
         this.player = new Player(stage.playerStart());
         this.remainingDiamonds.addAll(stage.diamonds());
-        this.boulders.addAll(stage.boulders());
+        for (Pos pos : stage.boulders()) {
+            boulders.add(new Boulder(pos));
+        }
         for (SnakeSpec spec : stage.snakes()) {
             this.snakes.add(spec.start());
         }
@@ -100,10 +124,12 @@ public final class StageState {
         return Collections.unmodifiableSet(remainingDiamonds);
     }
 
-    public List<Pos> boulders() {
+    /** The boulders, and where they are right now. */
+    public List<Boulder> boulders() {
         return Collections.unmodifiableList(boulders);
     }
 
+    /** Where the snakes are right now. */
     public List<Pos> snakes() {
         return Collections.unmodifiableList(snakes);
     }
@@ -142,6 +168,16 @@ public final class StageState {
     }
 
     /**
+     * The things that have happened since the last tick.
+     *
+     * <p>The list is cleared at the start of each tick, so the renderer sees
+     * everything that happened during the tick it is about to draw.
+     */
+    public List<Event> events() {
+        return Collections.unmodifiableList(events);
+    }
+
+    /**
      * Takes a diamond off the floor.
      *
      * @return true if there was a diamond there to take
@@ -151,6 +187,7 @@ public final class StageState {
             return false;
         }
         diamonds.collect();
+        events.add(Event.DIAMOND_COLLECTED);
         return true;
     }
 
@@ -207,9 +244,120 @@ public final class StageState {
         this.bossDefeated = bossDefeated;
     }
 
-    /** Advances the stage by one tick. */
-    public void tick() {
+    // ---------------------------------------------------------------------
+    // Boulders
+    // ---------------------------------------------------------------------
+
+    /** The boulder standing on a tile, or null if there is none. */
+    public Boulder boulderAt(Pos pos) {
+        for (Boulder boulder : boulders) {
+            if (boulder.position().equals(pos)) {
+                return boulder;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Tries to push a boulder one tile in a direction.
+     *
+     * <p>The rules of pushing:
+     *
+     * <ul>
+     *   <li>The tile beyond the boulder has to accept a boulder. That rules
+     *       out walls, and also rules out the edge of the stage.</li>
+     *   <li>There must be no other boulder in the way.</li>
+     *   <li>An enemy standing in the way is crushed rather than blocking the
+     *       push.</li>
+     * </ul>
+     *
+     * <p>A boulder pushed into a pit fills it: the pit becomes ordinary floor,
+     * so the boulder ends up sitting on solid ground rather than falling in.
+     *
+     * @param boulder the boulder to push
+     * @param direction the direction to push it in
+     * @return true if the boulder moved
+     */
+    public boolean tryPushBoulder(Boulder boulder, Direction direction) {
+        Pos beyond = boulder.position().offset(direction);
+        if (!grid.contains(beyond) || !grid.tileAt(beyond).acceptsBoulder()) {
+            return false;
+        }
+
+        // A second boulder in the way stops the push.
+        if (boulderAt(beyond) != null) {
+            return false;
+        }
+
+        // An enemy in the way is crushed, which clears the way.
+        if (snakes.contains(beyond)) {
+            snakes.remove(beyond);
+            events.add(Event.BOULDER_CRUSHED_ENEMY);
+        }
+
+        boulder.moveTo(beyond);
+
+        // A boulder that lands in a pit fills it. The rubble it leaves is
+        // solid ground the player can walk on.
+        if (grid.tileAt(beyond) == Tile.PIT) {
+            grid.setTile(beyond, Tile.PIT_FILLED);
+            events.add(Event.BOULDER_FILLED_PIT);
+        }
+        return true;
+    }
+
+    /**
+     * Tries to move the player one tile.
+     *
+     * <p>Walking into a boulder pushes it rather than stopping the player, as
+     * long as the boulder can move. If the boulder cannot move, the player
+     * cannot move either - the boulder is in the way.
+     *
+     * @return true if the player started a step
+     */
+    public boolean tryMove(Direction direction) {
+        Pos target = player.position().offset(direction);
+        if (!grid.isWalkable(target)) {
+            return false;
+        }
+
+        Boulder boulder = boulderAt(target);
+        if (boulder != null && !tryPushBoulder(boulder, direction)) {
+            return false;
+        }
+        return player.tryMove(direction, grid);
+    }
+
+    /**
+     * Advances the stage by one tick.
+     *
+     * <p>The whole tick happens here, in a fixed order: the player's move is
+     * carried out first, then everything animates forward, and the events
+     * from the tick are left for the renderer to read.
+     *
+     * @param move the direction the player asked to move in, or null if they
+     *             did not ask for anything
+     */
+    public void tick(Direction move) {
+        events.clear();
+
+        if (move != null) {
+            tryMove(move);
+        }
+
         player.tick();
+        for (Boulder boulder : boulders) {
+            boulder.tick();
+        }
         ticksElapsed++;
+
+        // Standing on a diamond picks it up. The state does the counting, so
+        // a diamond can never be collected twice.
+        collectDiamond(player.position());
+    }
+
+    /** Advances the stage by one tick without the player moving. */
+    public void tick() {
+        tick(null);
     }
 }

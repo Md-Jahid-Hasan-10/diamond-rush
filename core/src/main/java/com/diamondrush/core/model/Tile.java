@@ -18,6 +18,15 @@ public enum Tile {
     /** A hole in the floor. Walking into it kills the player. */
     PIT(false),
 
+    /**
+     * A pit that has been filled in with rubble.
+     *
+     * <p>A boulder pushed into a pit fills it. The result is walkable, but it
+     * keeps its own tile so the stage can show that the floor there was
+     * repaired rather than always solid to begin with.
+     */
+    PIT_FILLED(true),
+
     /** Spikes that are always out. Walking into them kills the player. */
     SPIKES_ALWAYS(false),
 
@@ -71,10 +80,10 @@ public enum Tile {
     /**
      * True if a boulder can be pushed into this tile.
      *
-     * <p>A boulder can be pushed into a pit to fill it, and into a closed gate
-     * or door to block it, but not into solid rock.
+     * <p>A boulder can be pushed into a pit to fill it, and onto ordinary
+     * floor, but not into solid rock.
      */
     public boolean acceptsBoulder() {
-        return this == FLOOR || this == PIT;
+        return this == FLOOR || this == PIT || this == PIT_FILLED;
     }
 }

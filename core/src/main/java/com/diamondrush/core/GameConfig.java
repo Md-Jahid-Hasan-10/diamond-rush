@@ -33,6 +33,14 @@ public final class GameConfig {
     /** How many ticks the player takes to walk from one tile to the next. */
     public static final int STEP_TICKS = 10;
 
+    /**
+     * How many ticks a boulder takes to roll from one tile to the next.
+     *
+     * <p>Slower than the player, so a boulder reads as heavy. The player
+     * starts walking into it and the boulder follows a moment later.
+     */
+    public static final int BOULDER_MOVE_TICKS = 14;
+
     /** Ticks between snake movements. Higher means slower snakes. */
     public static final int SNAKE_MOVE_TICKS = 14;
 

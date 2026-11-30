@@ -135,6 +135,29 @@ class ProceduralArtTest {
     }
 
     @Test
+    void aFilledPitIsLighterThanAnOpenOne() {
+        Pixmap pit = painted(Assets.painters().paintPit);
+        Pixmap filled = painted(Assets.painters().paintPitFilled);
+
+        int centre = Assets.TEXTURE_SIZE / 2;
+        // The rubble is heaped in the middle, so the middle of a filled pit
+        // is stone rather than the black of a hole.
+        int openColour = pit.getPixel(centre, centre);
+        int filledColour = filled.getPixel(centre, centre);
+
+        int openBrightness = (openColour >> 16 & 0xFF) + (openColour >> 8 & 0xFF) + (openColour & 0xFF);
+        int filledBrightness = (filledColour >> 16 & 0xFF) + (filledColour >> 8 & 0xFF) + (filledColour & 0xFF);
+
+        assertTrue(filledBrightness > openBrightness,
+                "A filled pit should be lighter than an open one, but the rubble was "
+                        + Integer.toHexString(filledColour) + " against "
+                        + Integer.toHexString(openColour));
+
+        pit.dispose();
+        filled.dispose();
+    }
+
+    @Test
     void playerAndSnakeLookDifferent() {
         Pixmap player = painted(Assets.painters().paintPlayer);
         Pixmap snake = painted(Assets.painters().paintSnake);

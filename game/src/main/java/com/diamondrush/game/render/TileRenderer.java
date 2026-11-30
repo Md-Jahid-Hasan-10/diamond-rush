@@ -92,6 +92,8 @@ public final class TileRenderer {
                 return assets.crackedWall();
             case PIT:
                 return assets.pit();
+            case PIT_FILLED:
+                return assets.pitFilled();
             case SPIKES_ALWAYS:
             case SPIKES_TIMED:
                 return assets.spike();

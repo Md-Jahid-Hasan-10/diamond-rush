@@ -74,6 +74,11 @@ public final class Assets implements Disposable {
         return art("pit", this::paintPit);
     }
 
+    /** The rubble that fills a pit once a boulder has been pushed into it. */
+    public Texture pitFilled() {
+        return art("pit_filled", this::paintPitFilled);
+    }
+
     public Texture diamond() {
         return art("diamond", this::paintDiamond);
     }
@@ -222,6 +227,7 @@ public final class Assets implements Disposable {
         public final Painter paintStoneFloor;
         public final Painter paintCrackedWall;
         public final Painter paintPit;
+        public final Painter paintPitFilled;
         public final Painter paintDiamond;
         public final Painter paintBoulder;
         public final Painter paintPlayer;
@@ -243,6 +249,7 @@ public final class Assets implements Disposable {
             paintStoneFloor = assets::paintStoneFloor;
             paintCrackedWall = assets::paintCrackedWall;
             paintPit = assets::paintPit;
+            paintPitFilled = assets::paintPitFilled;
             paintDiamond = assets::paintDiamond;
             paintBoulder = assets::paintBoulder;
             paintPlayer = assets::paintPlayer;
@@ -388,6 +395,33 @@ public final class Assets implements Disposable {
         p.setColor(Palette.shade(Palette.STONE_DARK, 0.8f));
         p.drawLine(0, s - 1, s, s - 1);
         p.drawLine(0, 0, s, 0);
+    }
+
+    private void paintPitFilled(Pixmap p) {
+        int s = TEXTURE_SIZE;
+        // The floor of a pit, with rubble heaped in the middle. The stones
+        // are lit from the top-left so the heap reads as a mound rather than
+        // a flat scatter.
+        p.setColor(Palette.shade(Palette.PIT, 1.5f));
+        p.fill();
+
+        RandomNoise n = new RandomNoise(0xB0B1ED01);
+        for (int i = 0; i < 26; i++) {
+            int x = 4 + n.nextInt(s - 10);
+            int y = 4 + n.nextInt(s - 10);
+            int size = 3 + n.nextInt(4);
+            boolean lit = n.nextBoolean();
+            p.setColor(lit
+                    ? Palette.shade(Palette.STONE, 1.15f)
+                    : Palette.shade(Palette.STONE_DARK, 1.1f));
+            p.fillRectangle(x, y, size, size);
+        }
+
+        // A darker rim at the edges, so the repaired floor still reads as
+        // having been a hole.
+        p.setColor(Palette.shade(Palette.PIT, 1.2f));
+        p.drawLine(0, 0, s, 0);
+        p.drawLine(0, 0, 0, s);
     }
 
     private void paintDiamond(Pixmap p) {

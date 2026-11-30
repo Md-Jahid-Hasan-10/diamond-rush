@@ -21,7 +21,9 @@ import com.diamondrush.game.input.InputRouter;
 import com.diamondrush.game.level.LevelCatalogue;
 import com.diamondrush.game.render.Assets;
 import com.diamondrush.game.render.CameraRig;
+import com.diamondrush.game.render.EntityRenderer;
 import com.diamondrush.game.render.Palette;
+import com.diamondrush.game.render.Particles;
 import com.diamondrush.game.render.TileRenderer;
 import com.diamondrush.game.ui.Hud;
 
@@ -59,6 +61,7 @@ public class GameScreen implements Screen {
 
     private final SpriteBatch batch;
     private final TileRenderer tileRenderer;
+    private final EntityRenderer entityRenderer;
 
     /** The level being played, and the state of the stage in it. */
     private final Level level;
@@ -74,6 +77,9 @@ public class GameScreen implements Screen {
     /** The direction the player asked for, consumed on the next tick. */
     private Direction queuedMove;
 
+    /** The dust and sparkles thrown up when something happens. */
+    private final Particles particles = new Particles();
+
     /** Time left in the current tick, used to work out the interpolation. */
     private float accumulator;
 
@@ -85,6 +91,7 @@ public class GameScreen implements Screen {
         this.assets = manager.game().assets();
         this.batch = new SpriteBatch();
         this.tileRenderer = new TileRenderer(assets, GameConfig.TILE_SIZE);
+        this.entityRenderer = new EntityRenderer(assets, GameConfig.TILE_SIZE);
 
         LevelCatalogue catalogue = manager.game().levels();
         this.level = catalogue.level(levelIndex);
@@ -152,17 +159,61 @@ public class GameScreen implements Screen {
 
     /** Advances the world by one tick. */
     private void tick() {
-        if (queuedMove != null) {
-            state.player().tryMove(queuedMove, grid);
-            queuedMove = null;
-        }
-        state.tick();
+        // The state decides what the move means: walking into a boulder
+        // pushes it, walking into a wall does nothing.
+        state.tick(queuedMove);
+        queuedMove = null;
 
-        // Standing on a diamond picks it up. The state does the counting, so
-        // a diamond can never be collected twice.
-        if (state.collectDiamond(state.player().position())) {
-            cameraRig.shake(2f);
+        // The rules report what happened, and the renderer decides what that
+        // should look like.
+        for (StageState.Event event : state.events()) {
+            switch (event) {
+                case DIAMOND_COLLECTED -> {
+                    cameraRig.shake(2f);
+                    sparkleAtPlayer();
+                }
+                case BOULDER_FILLED_PIT -> {
+                    cameraRig.shake(6f);
+                    dustAtPlayer();
+                }
+                case BOULDER_CRUSHED_ENEMY -> {
+                    cameraRig.shake(4f);
+                    dustAtPlayer();
+                }
+            }
         }
+    }
+
+    /**
+     * Throws up a ring of sparkles where the player is standing.
+     *
+     * <p>Used when a diamond is picked up. The sparkles are the colour of
+     * the gem, so the effect reads as the diamond breaking apart.
+     */
+    private void sparkleAtPlayer() {
+        Pos pos = state.player().position();
+        particles.burst(
+                geometry.worldX(pos.x()) + GameConfig.TILE_SIZE * 0.5f,
+                geometry.worldY(pos.y()) + GameConfig.TILE_SIZE * 0.5f,
+                10, GameConfig.TILE_SIZE * 1.6f,
+                Palette.DIAMOND_LIGHT,
+                GameConfig.TILE_SIZE * 0.12f, 0.45f);
+    }
+
+    /**
+     * Throws up a puff of dust where the player is standing.
+     *
+     * <p>Used when a boulder slams into something. The dust is the colour of
+     * the stone, so it looks like the floor itself was disturbed.
+     */
+    private void dustAtPlayer() {
+        Pos pos = state.player().position();
+        particles.puff(
+                geometry.worldX(pos.x()) + GameConfig.TILE_SIZE * 0.5f,
+                geometry.worldY(pos.y()) + GameConfig.TILE_SIZE * 0.25f,
+                12, GameConfig.TILE_SIZE * 1.4f,
+                Palette.shade(Palette.STONE_LIGHT, 1.1f),
+                GameConfig.TILE_SIZE * 0.14f, 0.55f);
     }
 
     // ---------------------------------------------------------------------
@@ -190,7 +241,14 @@ public class GameScreen implements Screen {
         tileRenderer.draw(batch, grid, geometry);
 
         drawDiamonds();
+        entityRenderer.drawBoulders(batch, state.boulders(), geometry, alpha);
         drawPlayer(alpha);
+
+        // The dust is drawn last, so it floats over everything. The batch
+        // already has the world camera on it, so the dust lands where the
+        // event happened.
+        particles.update(delta);
+        particles.draw(batch, assets.solid(0xFFFFFFFF));
 
         cameraRig.applyAndUpdate();
     }

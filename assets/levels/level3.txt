@@ -1,0 +1,89 @@
+// The Sunken Cistern
+//
+// The third level introduces boulders and pits.
+//
+// A pit is written as a space in the grid. Walking into one kills the player,
+// so a pit is a hole in the floor. A boulder pushed into a pit fills it with
+// rubble, and the rubble stays there even if the boulder is pushed on.
+//
+// That is the whole puzzle: a boulder is a plug. Push it into a hole to fill
+// the hole, then push it on into the room beyond, and the rubble you left
+// behind is a floor you can walk on.
+//
+//   #  wall          .  floor        (space) pit
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+name=The Sunken Cistern
+
+// ---------------------------------------------------------------- stage 1
+// A hole in the wall on the right. The boulder sits just to the left of it.
+//
+// Push the boulder into the hole, then push it on into the room beyond. The
+// rubble it leaves in the hole is what lets you walk through.
+//
+//   x:  01234567890123
+// row:  ##############
+//       #............#
+//       #............#
+//       #...... .....#   <- the hole
+//       #......#.....#
+//       #............#
+//       ##############
+@##############
+#............#
+#............#
+#...... .....#
+#......#.....#
+#............#
+##############
+
+player=1,3
+boulders=6,3
+diamonds=10,3;12,1
+
+// ---------------------------------------------------------------- stage 2
+// The same hole, but the boulder starts on the far side of it.
+//
+// The player has to get into the right hand room first, and then push the
+// boulder back the other way through the hole.
+@##############
+#............#
+#............#
+#...... .....#
+#......#.....#
+#............#
+##############
+
+player=11,3
+boulders=8,3
+diamonds=2,3;4,1
+
+// ---------------------------------------------------------------- stage 3
+// Two holes in a row, and two boulders.
+//
+// Each boulder plugs one hole. The first one opens the middle room, where
+// the second boulder is waiting, and the second one opens the far room.
+//
+//   x:  0123456789012345678901
+// row:  ######################
+//       #......#......#......#
+//       #......#......#......#
+//       #...... ...... ......#   <- the holes
+//       #......#......#......#
+//       #......#......#......#
+//       ######################
+@######################
+#......#......#......#
+#......#......#......#
+#...... ...... ......#
+#......#......#......#
+#......#......#......#
+######################
+
+player=1,3
+boulders=6,3;13,3
+diamonds=18,3;20,1;11,2

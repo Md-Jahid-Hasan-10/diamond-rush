@@ -57,6 +57,60 @@ class LevelLoaderTest {
     }
 
     @Test
+    void readsPitsInTheMiddleOfARow() {
+        Level level = LevelLoader.load("""
+                name=Pits
+
+                @######
+                #.  .#
+                ######
+
+                player=1,1
+                """);
+
+        Stage stage = level.stage(0);
+        assertEquals(Tile.PIT, stage.grid().tileAt(new Pos(2, 1)));
+        assertEquals(Tile.PIT, stage.grid().tileAt(new Pos(3, 1)));
+        assertEquals(Tile.FLOOR, stage.grid().tileAt(new Pos(4, 1)));
+    }
+
+    @Test
+    void readsAPitAtTheStartOfARow() {
+        Level level = LevelLoader.load("""
+                name=Pit
+
+                @#####
+                # ..#
+                #####
+
+                player=1,1
+                """);
+
+        Stage stage = level.stage(0);
+        assertEquals(Tile.PIT, stage.grid().tileAt(new Pos(1, 1)),
+                "A pit at the start of a row must not be trimmed away");
+        assertEquals(Tile.FLOOR, stage.grid().tileAt(new Pos(3, 1)));
+    }
+
+    @Test
+    void aGridRowKeepsItsWidthEvenWithPitsInIt() {
+        Level level = LevelLoader.load("""
+                name=Pit
+
+                @######
+                #  ..#
+                ######
+
+                player=1,1
+                """);
+
+        Stage stage = level.stage(0);
+        assertEquals(6, stage.grid().width());
+        assertEquals(Tile.PIT, stage.grid().tileAt(new Pos(2, 1)));
+        assertEquals(Tile.FLOOR, stage.grid().tileAt(new Pos(4, 1)));
+    }
+
+    @Test
     void readsThePlayerStart() {
         Level level = LevelLoader.load(SIMPLE);
 

@@ -5,12 +5,17 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 3 complete** - levels are loaded from data files, and the diamond
-counter works.
+**Milestone 4 complete** - boulders, pits and the puzzles they make.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
 select screen lists the levels found in `assets/levels/`.
+
+The third level, *The Sunken Cistern*, introduces boulders. Walk into one and
+you push it. Push it into a hole and the hole fills with rubble. Push it on
+into the room beyond and the rubble is left behind - a floor you can walk on.
+That is the whole puzzle, and the three stages of the level teach it one step
+at a time.
 
 ## Requirements
 
@@ -99,6 +104,8 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../render/Fonts.java` | Loads the two fonts. |
 | `game/src/main/java/.../render/TileRenderer.java` | Draws the tile grid. |
 | `game/src/main/java/.../render/CameraRig.java` | Follows the player, clamps to the stage, shakes. |
+| `game/src/main/java/.../render/EntityRenderer.java` | Draws the boulders, and anything else that moves. |
+| `game/src/main/java/.../render/Particles.java` | The dust and sparkles thrown up when something happens. |
 | `game/src/main/java/.../ui/SkinFactory.java` | Builds the UI skin in code. |
 | `game/src/main/java/.../input/InputRouter.java` | Turns key presses into game actions. |
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
@@ -107,6 +114,7 @@ the procedural fallback. Nothing else in the codebase changes.
 | `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
 | `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
 | `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
+| `core/src/main/java/.../entities/Boulder.java` | A boulder, and where it is right now. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
@@ -167,6 +175,60 @@ code will not change.
 The accessor names (`diamond()`, `stoneWall()`, ...) stay the same, so no
 renderer needs to change.
 
+## How the game works
+
+The rules all live in `core`, and they are all covered by unit tests that run
+without a graphics context. Here is what the game does so far.
+
+### Boulders and pits
+
+A **boulder** is a rock you can push. Walk into it and it rolls one tile in
+the direction you were walking. Boulders roll slower than you do, so a boulder
+reads as heavy.
+
+A **pit** is a hole in the floor. Walking into one kills you.
+
+The two fit together like this:
+
+- A boulder pushed into a pit **fills it**. The hole becomes rubble, and
+  rubble is ordinary ground you can walk on.
+- The boulder keeps rolling if you keep pushing it, and **the rubble stays
+  behind**. That is the trick: push the boulder into a hole to plug it, then
+  push it on into the room beyond, and you have a floor where there was a hole.
+- A boulder cannot be pushed into a **wall**, off the **edge of the stage**, or
+  into **another boulder**. If it cannot move, you cannot move either - the
+  boulder is in your way.
+- A boulder pushed into an **enemy** crushes it. The enemy is gone and the
+  boulder carries on.
+
+A pit is written as a **space** in the grid, so a level with pits looks like
+this, with the walls lining the rows up for you:
+
+```text
+@#############
+#............#
+#...... .....#   <- the hole
+#......#.....#
+#............#
+#############
+```
+
+### Diamonds
+
+A diamond is picked up by standing on it, and it is counted once and once
+only. The counter keeps **two** numbers: the diamonds collected since the last
+checkpoint, and the diamonds banked before it. Dying loses the first number
+and keeps the second, so a diamond can never be counted twice and a death can
+never take away a diamond you had already banked.
+
+### How the rules talk to the screen
+
+The rules never draw anything. When something happens during a tick they
+record an **event** - `DIAMOND_COLLECTED`, `BOULDER_FILLED_PIT`,
+`BOULDER_CRUSHED_ENEMY` - and the renderer decides what that should look
+like. A boulder landing shakes the camera and throws up dust; picking up a
+diamond throws up sparkles. The rules do not know that cameras or dust exist.
+
 ## Adding a new level
 
 Levels are plain text files in `assets/levels/`, one file per level. **To add
@@ -217,6 +279,23 @@ The characters are:
 | `E` | Door, open |
 
 All the rows of a grid must be the same length.
+
+**A word of warning about spaces.** A space is a pit, not padding, so the
+spaces in a grid row are meaningful and the rows have to line up exactly. Two
+things catch people out:
+
+- A pit at the *start* of a row is a real pit, so leading spaces are kept.
+- A pit at the *end* of a row is trimmed away, because a well formed grid
+  always ends with a wall. Put a pit at the end of a row and it will vanish
+  rather than appear.
+
+The easiest way to keep the rows lined up is to let the walls at each end do
+it: if every row starts with `#` and ends with `#`, and you count the tiles
+between them, the rows will be the right length.
+
+If the loader complains that the rows are not all the same length, it is
+telling you the truth - one of the rows has one character too many or too
+few.
 
 ### Positions
 
@@ -270,6 +349,12 @@ fails the build if a file is broken. That catches typos such as a ragged grid
 or a diamond placed off the edge of the map, before a player ever reaches the
 level.
 
+A broken file is easy to spot. An **unsolvable** file is not, so the boulder
+puzzles have their own test, `core/src/test/.../BoulderPuzzleTest.java`. It
+plays each stage with a scripted list of moves and checks that every diamond
+ends up collected. If you change a puzzle and break it, the build fails and
+tells you which stage stopped working.
+
 ## Roadmap
 
 | Milestone | Contents |
@@ -277,7 +362,7 @@ level.
 | 1 | **Done** - project setup, procedural art pipeline, code-built UI skin, main menu |
 | 2 | **Done** - grid, tiles, player movement, camera, first playable screen |
 | 3 | **Done** - level loading from data files, diamonds, the diamond counter |
-| 4 | Boulders and pits |
+| 4 | **Done** - boulders, pits, and the puzzles they make |
 | 5 | Keys, doors, switches and gates |
 | 6 | Checkpoints and respawn |
 | 7 | Snakes and the hammer |

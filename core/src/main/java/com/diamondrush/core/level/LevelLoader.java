@@ -66,9 +66,12 @@ public final class LevelLoader {
         List<String> gridRows = new ArrayList<>();
 
         for (String rawLine : lines) {
-            String line = stripComment(rawLine).trim();
+            // A grid row keeps its spaces, because a space is a pit. Only
+            // the settings lines get trimmed, so this happens per branch
+            // rather than here.
+            String line = stripComment(rawLine);
 
-            if (line.isEmpty()) {
+            if (line.trim().isEmpty()) {
                 continue;
             }
 
@@ -81,7 +84,9 @@ public final class LevelLoader {
                     pending = new LinkedHashMap<>();
                     gridRows = new ArrayList<>();
                 }
-                String afterMarker = line.substring(1).trim();
+                // Only the end of the row is trimmed. The start of a grid row
+                // can be a pit, and a pit is a space.
+                String afterMarker = stripTrailing(line.substring(1));
                 if (!afterMarker.isEmpty()) {
                     gridRows.add(afterMarker);
                 }
@@ -89,17 +94,18 @@ public final class LevelLoader {
             }
 
             if (isGridRow(line)) {
-                gridRows.add(line);
+                gridRows.add(stripTrailing(line));
                 continue;
             }
 
-            int separator = line.indexOf(LevelFormat.SEPARATOR);
+            String setting = line.trim();
+            int separator = setting.indexOf(LevelFormat.SEPARATOR);
             if (separator < 0) {
                 throw new LevelFormatException(
-                        "Expected a key=value line but found: '" + line + "'");
+                        "Expected a key=value line but found: '" + setting + "'");
             }
-            String key = line.substring(0, separator).trim().toLowerCase();
-            String value = line.substring(separator + 1).trim();
+            String key = setting.substring(0, separator).trim().toLowerCase();
+            String value = setting.substring(separator + 1).trim();
 
             if (key.equals(LevelFormat.KEY_NAME)) {
                 levelName = value;
@@ -332,6 +338,21 @@ public final class LevelLoader {
      */
     private static boolean isGridRow(String line) {
         return line.indexOf(LevelFormat.SEPARATOR) < 0;
+    }
+
+    /**
+     * Removes the whitespace at the end of a grid row.
+     *
+     * <p>Trailing spaces are the one thing we can safely strip, because a
+     * well-formed grid ends with a wall and never with a pit. Leading spaces
+     * are kept, because a pit at the start of a row is a real pit.
+     */
+    private static String stripTrailing(String line) {
+        int end = line.length();
+        while (end > 0 && line.charAt(end - 1) == ' ') {
+            end--;
+        }
+        return line.substring(0, end);
     }
 
     /**
