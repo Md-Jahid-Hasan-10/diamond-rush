@@ -61,7 +61,15 @@ public enum Tile {
     DOOR_CLOSED(false),
 
     /** An open door. */
-    DOOR_OPEN(true);
+    DOOR_OPEN(true),
+
+    /**
+     * The way out of a stage.
+     *
+     * <p>The player walks onto it when the stage is finished. It is ordinary
+     * ground to walk on, so it does not block anything.
+     */
+    EXIT(true);
 
     private final boolean walkable;
 

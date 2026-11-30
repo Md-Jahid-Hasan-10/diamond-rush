@@ -88,17 +88,37 @@ public class MainMenuScreen implements Screen {
     }
 
     /**
-     * Starts the first level.
+     * Starts the first level the player can play.
+     *
+     * <p>That is the first unlocked level, not necessarily the first level
+     * in the list, so a player who has got further into the game does not
+     * have to start from the beginning again.
      *
      * <p>If no level could be loaded there is nothing to play, so the player
      * is taken to the level list instead, which explains what went wrong.
      */
     private void playFirstLevel() {
         if (manager.game().levels().count() > 0) {
-            manager.setScreen(new GameScreen(manager, 0));
+            manager.setScreen(new GameScreen(manager, firstUnlockedLevel()));
         } else {
             manager.setScreen(new LevelSelectScreen(manager, manager.game().levels()));
         }
+    }
+
+    /**
+     * The first level the player is allowed to play.
+     *
+     * <p>If every level is locked, which should not happen, this falls back
+     * to the first one rather than crashing.
+     */
+    private int firstUnlockedLevel() {
+        int count = manager.game().levels().count();
+        for (int i = 0; i < count; i++) {
+            if (manager.game().saveData().isUnlocked(i)) {
+                return i;
+            }
+        }
+        return 0;
     }
 
     /**

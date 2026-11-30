@@ -138,6 +138,17 @@ public final class TileRenderer {
             return;
         }
 
+        // The exit glows, so the player can find the way out of a stage from
+        // the other side of the room.
+        if (tile == Tile.EXIT) {
+            Color glow = Palette.toColor(Palette.ACCENT);
+            batch.setColor(glow.r, glow.g, glow.b, 0.25f);
+            batch.draw(assets.solid(0xFFFFFFFF),
+                    x - tileSize * 0.15f, y - tileSize * 0.15f,
+                    tileSize * 1.3f, tileSize * 1.3f);
+            batch.setColor(1f, 1f, 1f, 1f);
+        }
+
         Texture texture = textureFor(tile);
         if (texture == null) {
             return;
@@ -231,6 +242,8 @@ public final class TileRenderer {
             case DOOR_CLOSED:
             case DOOR_OPEN:
                 return assets.door();
+            case EXIT:
+                return assets.exit();
             default:
                 // Floor and anything else without its own art falls back to
                 // the plain floor texture.

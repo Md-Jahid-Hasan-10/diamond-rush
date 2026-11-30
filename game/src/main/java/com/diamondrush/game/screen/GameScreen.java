@@ -16,6 +16,9 @@ import com.diamondrush.core.level.Level;
 import com.diamondrush.core.model.Direction;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
+import com.diamondrush.core.save.SaveData;
+import com.diamondrush.core.state.LevelResult;
+import com.diamondrush.core.state.LevelRun;
 import com.diamondrush.core.state.StageState;
 import com.diamondrush.game.input.InputRouter;
 import com.diamondrush.game.level.LevelCatalogue;
@@ -54,7 +57,13 @@ public class GameScreen implements Screen {
     private final ScreenManager manager;
     private final Assets assets;
 
-    /** The world camera and its viewport. */
+    /**
+     * The world camera and its viewport.
+     *
+     * <p>They are kept for the whole level. When the player moves on to the
+     * next stage the viewport is told the new world size, so the camera and
+     * the camera rig keep pointing at the same objects.
+     */
     private final Camera camera;
     private final Viewport worldViewport;
     private final CameraRig cameraRig;
@@ -66,18 +75,27 @@ public class GameScreen implements Screen {
     private final TileRenderer tileRenderer;
     private final EntityRenderer entityRenderer;
 
-    /** The level being played, and the state of the stage in it. */
+    /** The level being played, and the run through its stages. */
     private final Level level;
-    private final StageState state;
+    private final LevelRun run;
+
+    /**
+     * The state of the stage being played.
+     *
+     * <p>This changes when the player moves on to the next stage, so it is
+     * re-read from the run rather than being held on to.
+     */
+    private StageState state;
 
     /**
      * The stage geometry, which converts grid positions into world positions.
      *
-     * <p>The geometry is built once from the stage's size, which never
-     * changes. The grid itself is read from the state every frame, because
-     * a respawn replaces it.
+     * <p>The geometry is built from the stage's size. It is rebuilt when the
+     * player moves on to the next stage, because the stages in a level can
+     * be different sizes. The grid itself is read from the state every
+     * frame, because a respawn replaces it.
      */
-    private final StageGeometry geometry;
+    private StageGeometry geometry;
     private final InputRouter input = new InputRouter();
 
     /** The HUD, which shows the diamond counter. */
@@ -129,6 +147,36 @@ public class GameScreen implements Screen {
     /** How long the whole level has, used for the diamond total. */
     private final int levelDiamonds;
 
+    /** Which level is being played, so the results screen knows where to go. */
+    private final int levelIndex;
+
+    /**
+     * How far through the transition between two stages we are.
+     *
+     * <p>The transition is a fade to black and back. It runs on real time
+     * rather than on ticks, because it is a piece of presentation rather
+     * than a rule.
+     */
+    private float transition;
+
+    /** True while the screen is fading between stages. */
+    private boolean transitioning;
+
+    /** True when the transition is fading in rather than out. */
+    private boolean fadingIn;
+
+    /** True once the level has been finished and the results screen is due. */
+    private boolean finished;
+
+    /**
+     * True when the screen has to be swapped out.
+     *
+     * <p>The swap cannot happen in the middle of rendering, because the
+     * screen being rendered would be disposed while it was still drawing. So
+     * the flag is set and the swap happens at the top of the next frame.
+     */
+    private boolean wantsResults;
+
     public GameScreen(ScreenManager manager, int levelIndex) {
         this.manager = manager;
         this.assets = manager.game().assets();
@@ -138,8 +186,10 @@ public class GameScreen implements Screen {
 
         LevelCatalogue catalogue = manager.game().levels();
         this.level = catalogue.level(levelIndex);
+        this.levelIndex = levelIndex;
         this.levelDiamonds = level.totalDiamonds();
-        this.state = new StageState(level.stage(0));
+        this.run = new LevelRun(level);
+        this.state = run.state();
         geometry = StageGeometry.of(state.grid(), GameConfig.TILE_SIZE);
 
         // The world camera gets its own viewport, so shaking it never moves
@@ -154,7 +204,8 @@ public class GameScreen implements Screen {
 
         uiStage = manager.uiStage();
         hud = new Hud(uiStage, manager.skin(), assets);
-        hud.update(state, levelDiamonds);
+        hud.update(state, run.diamondsInPlay(), levelDiamonds);
+        hud.updateStage(run.stageIndex() + 1, run.stageCount());
     }
 
     // ---------------------------------------------------------------------
@@ -163,6 +214,14 @@ public class GameScreen implements Screen {
 
     @Override
     public void render(float delta) {
+        // The screen is swapped out at the top of the frame, rather than in
+        // the middle of one. Swapping here would dispose the screen that is
+        // still being drawn.
+        if (wantsResults) {
+            showResults();
+            return;
+        }
+
         readInput();
 
         // Run the rules in fixed steps.
@@ -179,9 +238,81 @@ public class GameScreen implements Screen {
         drawWorld(delta, alpha);
         drawHud();
         drawDeathFade(delta);
+        drawTransition(delta);
 
         uiStage.act(delta);
         uiStage.draw();
+    }
+
+    /**
+     * Fades the screen out and in between two stages.
+     *
+     * <p>The fade is what tells the player that the stage has changed. The
+     * new stage is put in place while the screen is black, so the player
+     * never sees one room turn into another.
+     *
+     * <p>The fade runs in two halves. First the screen goes from clear to
+     * black, then the stage is swapped over while it is black, and then it
+     * comes back to clear. The number {@code transition} is how dark the
+     * screen is: zero is clear and one is black.
+     */
+    private void drawTransition(float delta) {
+        if (!transitioning) {
+            return;
+        }
+
+        float change = delta / GameConfig.STAGE_TRANSITION_SECONDS;
+
+        if (fadingIn) {
+            // Coming back: the screen lightens again.
+            transition -= change;
+            if (transition <= 0f) {
+                transition = 0f;
+                transitioning = false;
+            }
+        } else {
+            // Going out: the screen darkens towards black.
+            transition += change;
+            if (transition >= 1f) {
+                transition = 1f;
+                // The screen is black, so this is the moment to swap the
+                // stage over.
+                onStageChanged();
+                fadingIn = true;
+            }
+        }
+
+        // Screen space, so the fade covers the whole window whatever the
+        // camera is doing.
+        batch.setProjectionMatrix(uiStage.getCamera().combined);
+        batch.setColor(0f, 0f, 0f, transition);
+        batch.draw(assets.solid(0xFFFFFFFF), 0f, 0f,
+                uiStage.getViewport().getWorldWidth(),
+                uiStage.getViewport().getWorldHeight());
+        batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /**
+     * Puts the next stage in place.
+     *
+     * <p>The state, the geometry and the camera all have to be rebuilt,
+     * because the next stage can be a different size.
+     */
+    private void onStageChanged() {
+        state = run.state();
+        geometry = StageGeometry.of(state.grid(), GameConfig.TILE_SIZE);
+
+        // The viewport is told the new world size rather than being rebuilt,
+        // so the camera and the camera rig keep pointing at the same objects.
+        worldViewport.setWorldSize(geometry.worldWidth(), geometry.worldHeight());
+        cameraRig.setStageSize(state.grid().width(), state.grid().height());
+        cameraRig.setViewSize(worldViewport.getWorldWidth(), worldViewport.getWorldHeight());
+        camera.position.set(playerWorldX(0f), playerWorldY(0f), 0f);
+        cameraRig.applyAndUpdate();
+
+        deathFade = 0f;
+        deathTimer = 0;
+        particles.clear();
     }
 
     /**
@@ -236,6 +367,12 @@ public class GameScreen implements Screen {
 
     /** Advances the world by one tick. */
     private void tick() {
+        // A transition pauses the world, so the player cannot walk off into
+        // a stage that is about to be swapped out from under them.
+        if (transitioning || finished) {
+            return;
+        }
+
         // The hammer swings before the move, so a swing and a step asked for
         // on the same frame happen in that order.
         if (queuedSwing) {
@@ -244,9 +381,17 @@ public class GameScreen implements Screen {
         }
 
         // The state decides what the move means: walking into a boulder
-        // pushes it, walking into a wall does nothing.
-        state.tick(queuedMove);
+        // pushes it, walking into a wall does nothing. The run owns the
+        // state, so the run is the thing that ticks it.
+        //
+        // The state that was ticked is kept in a local, because the run
+        // moves on to the next stage as soon as this one is finished. The
+        // events belong to the stage that just happened, and they are read
+        // before the new stage is picked up.
+        Direction move = queuedMove;
         queuedMove = null;
+        run.tick(move);
+        StageState ticked = state;
 
         // The respawn happens before the events are read, so the RESPAWNED
         // event is seen in the tick it happened in. The events are cleared
@@ -255,16 +400,16 @@ public class GameScreen implements Screen {
         // The countdown only runs once the death has been seen, which is
         // what sets the timer. Without that guard the player would be put
         // back the instant they died and the pause would never happen.
-        if (state.isDead() && deathTimer > 0) {
+        if (ticked.isDead() && deathTimer > 0) {
             deathTimer--;
             if (deathTimer <= 0) {
-                state.respawn();
+                ticked.respawn();
             }
         }
 
         // The rules report what happened, and the renderer decides what that
         // should look like.
-        for (StageState.Event event : state.events()) {
+        for (StageState.Event event : ticked.events()) {
             switch (event) {
                 case DIAMOND_COLLECTED -> {
                     cameraRig.shake(2f);
@@ -329,8 +474,59 @@ public class GameScreen implements Screen {
                     // Nothing happens, but a small nudge says "not yet".
                     cameraRig.shake(1f);
                 }
+                case STAGE_COMPLETE -> {
+                    // The stage is done. The run has already moved on to the
+                    // next one, so all that is left is to fade across.
+                    cameraRig.shake(3f);
+                    checkpointFlare();
+                    beginTransition();
+                }
             }
         }
+
+        // The run decides when a stage is finished and what comes next. It
+        // has already been ticked above, so all that is left is to notice
+        // that the level as a whole is done.
+        if (run.isComplete() && !finished) {
+            finished = true;
+            wantsResults = true;
+        }
+    }
+
+    /**
+     * Starts the fade between two stages.
+     *
+     * <p>The fade runs out to black first, and the stage is swapped while
+     * the screen is black.
+     */
+    private void beginTransition() {
+        if (transitioning) {
+            return;
+        }
+        transitioning = true;
+        fadingIn = false;
+        transition = 0f;
+    }
+
+    /**
+     * Saves the level and shows the results screen.
+     *
+     * <p>The save is written here, so the level select screen sees the new
+     * best score as soon as the player goes back to it.
+     */
+    private void showResults() {
+        LevelResult result = run.result();
+
+        SaveData save = manager.game().saveData();
+        int bestDiamonds = save.bestDiamonds(levelIndex);
+        boolean isBest = result.diamonds() > bestDiamonds;
+
+        save.record(levelIndex, result.diamonds(), result.totalDiamonds(),
+                result.ticks(), true);
+        manager.game().writeSave();
+
+        manager.setScreen(new ResultsScreen(manager, result, levelIndex,
+                manager.game().levels().count(), save, isBest));
     }
 
     /**
@@ -507,7 +703,11 @@ public class GameScreen implements Screen {
     }
 
     private void drawHud() {
-        hud.update(state, levelDiamonds);
+        // The counter shows the diamonds found across the whole level, not
+        // just the current stage, so the player can see the run coming
+        // together as they go.
+        hud.update(state, run.diamondsInPlay(), levelDiamonds);
+        hud.updateStage(run.stageIndex() + 1, run.stageCount());
     }
 
     /**

@@ -195,4 +195,34 @@ class ProceduralArtTest {
         inactive.dispose();
         active.dispose();
     }
+
+    @Test
+    void theExitLooksLikeADoorway() {
+        Pixmap exit = painted(Assets.painters().paintExit);
+
+        // The doorway is a bright arch in the middle of the tile, and the
+        // edges around it are dark. That contrast is what makes the exit
+        // stand out from the floor it sits on.
+        int centre = exit.getPixel(32, 32);
+        int corner = exit.getPixel(2, 2);
+
+        assertNotEquals(centre, corner,
+                "The exit should not look the same as the empty space around it");
+        assertNotEquals(0, centre >>> 24,
+                "The doorway should be painted, not left transparent");
+
+        exit.dispose();
+    }
+
+    @Test
+    void theExitIsNotTheSameColourAsTheFloor() {
+        Pixmap exit = painted(Assets.painters().paintExit);
+        Pixmap floor = painted(Assets.painters().paintStoneFloor);
+
+        assertNotEquals(exit.getPixel(32, 32), floor.getPixel(32, 32),
+                "The exit should be a different colour from the floor");
+
+        exit.dispose();
+        floor.dispose();
+    }
 }

@@ -37,6 +37,9 @@ public final class Hud {
     /** The label that shows the level and stage names. */
     private final Label titleLabel;
 
+    /** The label that shows which stage of the level the player is on. */
+    private final Label stageLabel;
+
     /** The label that shows where the player is standing. */
     private final Label placeLabel;
 
@@ -83,6 +86,7 @@ public final class Hud {
                 skin.get("heading", Label.LabelStyle.class);
 
         titleLabel = new Label("", titleStyle);
+        stageLabel = new Label("", dimStyle);
         counterLabel = new Label("0 / 0", counterStyle);
         placeLabel = new Label("", dimStyle);
         safetyLabel = new Label("", dimStyle);
@@ -106,6 +110,7 @@ public final class Hud {
         Table box = new Table();
         box.setSkin(skin);
         box.add(titleLabel).left().row();
+        box.add(stageLabel).left().row();
         box.add(diamondIcon).padRight(6);
         box.add(counterLabel).left().row();
         box.add(keyRow).left().row();
@@ -130,18 +135,19 @@ public final class Hud {
      * Updates the display from the current state of the stage.
      *
      * @param state the stage being played
+     * @param collected how many diamonds have been found across the level
      * @param total how many diamonds the whole level has, across all stages
      */
-    public void update(StageState state, int total) {
+    public void update(StageState state, int collected, int total) {
         DiamondCounter diamonds = state.diamonds();
-        counterLabel.setText(diamonds.total() + " / " + total);
+        counterLabel.setText(collected + " / " + total);
         titleLabel.setText(state.stage().name());
         placeLabel.setText("tile " + state.player().position().x()
                 + ", " + state.player().position().y());
 
         // The icon glows a little brighter while diamonds are still lying
         // about, which is a cheap way to say "there is more to find".
-        if (diamonds.total() >= total) {
+        if (collected >= total) {
             diamondIcon.setColor(Palette.toColor(Palette.TEXT_GOLD));
         } else {
             diamondIcon.setColor(Color.WHITE);
@@ -150,6 +156,25 @@ public final class Hud {
         updateKeys(state.heldKeys());
         updateSafety(state);
         updateHammer(state);
+    }
+
+    /**
+     * Shows which stage of the level the player is on.
+     *
+     * <p>Without this the player has no idea how much of the level is left.
+     * The number is the stage's own name, so the title above it does not
+     * have to change.
+     *
+     * @param stageNumber the stage the player is on, counting from one
+     * @param stageCount how many stages the level has
+     */
+    public void updateStage(int stageNumber, int stageCount) {
+        stageLabel.setText("stage " + stageNumber + " of " + stageCount);
+    }
+
+    /** The text of the stage label, for tests. */
+    public String stageText() {
+        return stageLabel.getText().toString();
     }
 
     /**

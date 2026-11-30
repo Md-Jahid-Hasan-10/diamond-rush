@@ -5,7 +5,7 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 8 complete** - spikes and traps.
+**Milestone 9 complete** - stages, levels and saving progress.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
@@ -39,6 +39,15 @@ come out on a timer, and they **flash before they fire**, so the puzzle is
 about timing rather than reflexes. Every timed spike in a stage shares one
 clock, so a row of them goes up and down together and becomes a rhythm to
 learn.
+
+The eighth level, *The Tidewrought Halls*, introduces **exits**. A stage with
+an exit is finished by walking onto it rather than by collecting every
+diamond, which means the level author decides exactly where each room ends.
+The exit glows, so you can find it from the far side of the room.
+
+Levels are now played in order. Finishing one unlocks the next, the level
+select screen shows which levels are locked and your best score in the ones
+you have played, and the game remembers all of it between sessions.
 
 ## Requirements
 
@@ -135,15 +144,19 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
 | `game/src/main/java/.../ui/Hud.java` | The diamond counter, the key inventory and the stage name. |
 | `game/src/main/java/.../level/LevelCatalogue.java` | Finds and loads the level files. |
+| `game/src/main/java/.../save/SaveStore.java` | Reads and writes the save file. |
 | `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
 | `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
 | `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
+| `core/src/main/java/.../state/LevelRun.java` | The run through a whole level: which stage, and when each one ends. |
+| `core/src/main/java/.../state/LevelResult.java` | How the level went: diamonds, time and deaths. |
 | `core/src/main/java/.../state/CheckpointSnapshot.java` | The frozen picture of a stage taken at a checkpoint. |
 | `core/src/main/java/.../entities/Boulder.java` | A boulder, and where it is right now. |
 | `core/src/main/java/.../entities/Snake.java` | A snake, and where it is on its patrol path. |
 | `core/src/main/java/.../entities/Hammer.java` | The hammer, and how long it has left to recharge. |
 | `core/src/main/java/.../entities/SpikeTrap.java` | A timed spike, and which phase of its cycle it is in. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
+| `core/src/main/java/.../save/SaveData.java` | What the game remembers: unlocked levels and best runs. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
 | `core/src/main/java/.../GameConfig.java` | Every tunable number in one place. |
 | `assets/levels/` | The level files, one `.txt` per level. |
@@ -325,6 +338,46 @@ The spikes are part of the checkpoint snapshot too. A spike that was halfway
 through its warning when the player died starts its warning again after the
 respawn, rather than suddenly being out.
 
+### Stages, exits and the save
+
+A **level** is a list of **stages**, played one after the other. The player
+walks out of one stage and straight into the next, with a fade to black
+between them so the room does not appear to change shape.
+
+There are two ways a stage can be finished:
+
+- **Collect every diamond in it.** This is how the first seven levels work.
+- **Walk onto the exit.** An exit is written as an `X` in the grid, and it
+  glows so you can see it from across the room.
+
+Having an exit means the level author decides where a room ends. That matters
+when the last diamond is not where you want the player to stop - the eighth
+level puts an exit in the middle of a room, so the player has to walk past it,
+collect the last diamond and come back.
+
+A stage with an exit is **not** finished until the player reaches it. The
+diamonds in it still have to be collected, but collecting them all on their
+own does not open the way out.
+
+The diamonds of a stage are **banked** when the stage ends, so the last
+diamond of a room is not lost on the way out. The HUD shows the running total
+across the whole level, and the results screen shows the banked total, which
+is what the player actually keeps.
+
+When a level is finished, the results screen says how many diamonds were
+found, how long it took and how many times the player died. It also says
+whether the run was the player's best.
+
+**The save file** remembers which levels are unlocked and the best run in
+each one. It lives in the game's own folder on the machine, which is where
+libGDX puts it, and it is written to a temporary name first and then moved
+into place - so a game that is killed halfway through writing the save still
+has the old one rather than a half-written one.
+
+Reading the save is forgiving too. A save that cannot be read is treated as a
+new game rather than a crash, and a save that cannot be written is dropped
+without stopping the game. Neither should ever stop the player playing.
+
 ### Diamonds
 
 A diamond is picked up by standing on it, and it is counted once and once
@@ -394,6 +447,12 @@ a level, drop a new `.txt` file into that folder.** The game finds the files
 itself, sorts them by name, and the new level appears on the level select
 screen. There is no list to edit and no code to change.
 
+The levels are played in order, and finishing one unlocks the next. A level
+that comes after an unfinished one is shown greyed out and cannot be played
+until the one before it has been finished. That unlocking is remembered in the
+save file, so a new level added to the folder is locked until the player
+reaches it.
+
 A level file has two parts: a grid of tiles, and a set of `key=value` settings.
 
 ```text
@@ -435,6 +494,7 @@ The characters are:
 | `\|` | Gate, open |
 | `D` | Door, closed |
 | `E` | Door, open |
+| `X` | Exit - the way out of the stage |
 
 All the rows of a grid must be the same length.
 
@@ -484,6 +544,10 @@ diamonds=6,4;8,4;11,2
 | `hammer=` | Where the hammer is |
 | `boss=` | Where the boss is |
 | `exit=` | Where the exit is |
+
+The exit is usually written as an `X` in the grid, which is easier to see
+than a setting. If you write it as a setting instead, the setting wins. A
+stage with no exit is finished by collecting every diamond in it.
 
 A snake's path is written after its start position, with `>` between the
 tiles. If the path returns to its starting tile the snake walks in a loop; if
@@ -536,7 +600,8 @@ boulder stages, `core/src/test/.../LockPuzzleTest.java` plays the key, door,
 switch and gate stages, `core/src/test/.../CheckpointPuzzleTest.java` plays
 the checkpoint stages and checks that dying puts the player back where they
 should be, `core/src/test/.../SnakePuzzleTest.java` plays the snake and hammer
-stages, and `core/src/test/.../SpikePuzzleTest.java` plays the spike stages.
+stages, `core/src/test/.../SpikePuzzleTest.java` plays the spike stages, and
+`core/src/test/.../ExitPuzzleTest.java` plays the stages that have exits.
 Each one drives the real rules with a scripted list of moves and checks that
 every diamond ends up collected. If you change a puzzle and break it, the build
 fails and tells you which stage stopped working.
@@ -547,6 +612,12 @@ than assuming the player can go whenever it likes.
 
 **When you edit a puzzle, update the scripted moves in the same commit.** The
 scripted moves are the only proof the puzzle is still solvable.
+
+The rules that hold a level together have their own tests as well.
+`core/src/test/.../LevelRunTest.java` checks that a run moves on to the next
+stage at the right moment and that the diamonds add up across the whole
+level, and `core/src/test/.../SaveDataTest.java` checks that the save
+survives a trip through text and that a damaged line does not break it.
 
 ## Roadmap
 
@@ -560,7 +631,7 @@ scripted moves are the only proof the puzzle is still solvable.
 | 6 | **Done** - checkpoints and respawn |
 | 7 | **Done** - snakes and the hammer |
 | 8 | **Done** - spikes and traps |
-| 9 | Stages, levels, level select, saving progress |
+| 9 | **Done** - stages, exits, the results screen, level select and saving progress |
 | 10 | Boss |
 | 11 | Three real levels |
 | 12 | Menus, HUD and the polish pass |

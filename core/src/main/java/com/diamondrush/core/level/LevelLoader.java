@@ -173,7 +173,16 @@ public final class LevelLoader {
 
         stage.setHammer(readSinglePosition(settings, LevelFormat.KEY_HAMMER, grid, "the hammer"));
         stage.setBoss(readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss"));
-        stage.setExit(readSinglePosition(settings, LevelFormat.KEY_EXIT, grid, "the exit"));
+
+        // The exit can be written two ways: as an X in the grid, or as an
+        // "exit=" setting. The setting wins, because it is the more explicit
+        // of the two. If neither is there, the stage has no exit and is
+        // finished by collecting every diamond instead.
+        Pos exit = readSinglePosition(settings, LevelFormat.KEY_EXIT, grid, "the exit");
+        if (exit == null) {
+            exit = findExit(grid);
+        }
+        stage.setExit(exit);
 
         for (SnakeSpec spec : readSnakes(settings, grid)) {
             stage.addSnake(spec);
@@ -196,6 +205,26 @@ public final class LevelLoader {
             throw new LevelFormatException(
                     "Stage " + (index + 1) + " of '" + levelName + "': " + e.getMessage());
         }
+    }
+
+    /**
+     * Finds the exit tile in a grid.
+     *
+     * <p>The exit is drawn into the grid as an {@code X}, so the level author
+     * can see it while they are drawing the room.
+     *
+     * @return the position of the exit, or null if the grid has no exit
+     */
+    private static Pos findExit(Grid grid) {
+        for (int y = 0; y < grid.height(); y++) {
+            for (int x = 0; x < grid.width(); x++) {
+                Pos pos = new Pos(x, y);
+                if (grid.tileAt(pos) == Tile.EXIT) {
+                    return pos;
+                }
+            }
+        }
+        return null;
     }
 
     /**

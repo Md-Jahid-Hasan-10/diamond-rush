@@ -3,9 +3,11 @@ package com.diamondrush.game;
 import com.badlogic.gdx.Game;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.diamondrush.core.save.SaveData;
 import com.diamondrush.game.render.Assets;
 import com.diamondrush.game.render.Fonts;
 import com.diamondrush.game.level.LevelCatalogue;
+import com.diamondrush.game.save.SaveStore;
 import com.diamondrush.game.screen.MainMenuScreen;
 import com.diamondrush.game.screen.ScreenManager;
 import com.diamondrush.game.ui.SkinFactory;
@@ -29,6 +31,8 @@ public class DiamondRushGame extends Game {
     private BitmapFont titleFont;
     private ScreenManager screenManager;
     private LevelCatalogue levels;
+    private SaveStore saveStore;
+    private SaveData saveData;
 
     @Override
     public void create() {
@@ -45,6 +49,11 @@ public class DiamondRushGame extends Game {
         // Find and load the level files. A level that fails to load is
         // reported on the level select screen rather than stopping the game.
         levels = new LevelCatalogue(LevelCatalogue.LEVEL_FOLDER);
+
+        // Read what the game remembers from last time. A save that cannot
+        // be read is treated as a new game rather than as a crash.
+        saveStore = new SaveStore();
+        saveData = saveStore.load();
 
         screenManager = new ScreenManager(this);
 
@@ -111,5 +120,22 @@ public class DiamondRushGame extends Game {
     /** The levels that were loaded from the levels folder. */
     public LevelCatalogue levels() {
         return levels;
+    }
+
+    /** What the game remembers between sessions. */
+    public SaveData saveData() {
+        return saveData;
+    }
+
+    /**
+     * Writes the save to disk.
+     *
+     * <p>Called after a level is finished, so the progress is not lost if
+     * the player closes the game straight away.
+     */
+    public void writeSave() {
+        if (saveStore != null) {
+            saveStore.save(saveData);
+        }
     }
 }

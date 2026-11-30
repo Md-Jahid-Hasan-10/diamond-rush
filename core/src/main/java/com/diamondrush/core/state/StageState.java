@@ -100,6 +100,15 @@ public final class StageState {
     /** True once the boss has been beaten. */
     private boolean bossDefeated;
 
+    /**
+     * True once the player has stood on the exit.
+     *
+     * <p>The stage is finished at that point. The flag is separate from the
+     * player's position so that the exit stays reached for the rest of the
+     * stage, even if the player walks back off it.
+     */
+    private boolean reachedExit;
+
     /** The diamond counter. */
     private final DiamondCounter diamonds = new DiamondCounter();
 
@@ -164,7 +173,9 @@ public final class StageState {
         /** The hammer broke a cracked wall. */
         WALL_BROKEN,
         /** The player tried to swing but the hammer was still recharging. */
-        HAMMER_NOT_READY
+        HAMMER_NOT_READY,
+        /** The player stepped onto the exit, so the stage is finished. */
+        STAGE_COMPLETE
     }
 
     public StageState(Stage stage) {
@@ -355,6 +366,16 @@ public final class StageState {
 
     public boolean bossDefeated() {
         return bossDefeated;
+    }
+
+    /**
+     * True once the player has stood on the exit.
+     *
+     * <p>A stage with no exit never reaches it, and is finished by collecting
+     * every diamond instead.
+     */
+    public boolean hasReachedExit() {
+        return reachedExit;
     }
 
     /** Ticks since the stage began. */
@@ -814,6 +835,13 @@ public final class StageState {
             activateCheckpoint(player.position());
         }
 
+        // Standing on the exit finishes the stage. The flag is set once, so
+        // walking back off the exit does not un-finish the stage.
+        if (!reachedExit && isOnExit(player.position())) {
+            reachedExit = true;
+            events.add(Event.STAGE_COMPLETE);
+        }
+
         // Death is checked last, so a player who reaches a checkpoint on the
         // same tile as a pit banks their diamonds before they die.
         checkForDeath();
@@ -833,6 +861,18 @@ public final class StageState {
     /** Advances the stage by one tick without the player moving. */
     public void tick() {
         tick(null);
+    }
+
+    /**
+     * True if the tile at a position is the exit.
+     *
+     * <p>The exit can be written in two ways: as an {@code X} in the grid, or
+     * as an {@code exit=} setting. Both end up as the stage's exit position,
+     * and this asks whether the player is standing on it.
+     */
+    private boolean isOnExit(Pos pos) {
+        Pos exit = stage.exit();
+        return exit != null && exit.equals(pos);
     }
 
     /**
@@ -888,6 +928,11 @@ public final class StageState {
             player.teleportTo(stage.playerStart());
             diamonds.onDeath();
         }
+        // The exit is not part of the snapshot, so it is put back to how it
+        // was before the death. In practice the flag is only ever set on the
+        // last tick of a stage, because reaching the exit finishes the stage
+        // there and then, but clearing it keeps the state honest.
+        reachedExit = false;
         events.add(Event.RESPAWNED);
     }
 

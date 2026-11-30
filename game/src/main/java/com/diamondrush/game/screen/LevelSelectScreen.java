@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.diamondrush.core.level.Level;
+import com.diamondrush.core.save.SaveData;
 import com.diamondrush.game.level.LevelCatalogue;
 import com.diamondrush.game.render.Palette;
 
@@ -21,6 +22,11 @@ import java.util.List;
  *
  * <p>One card per level, showing the name, how many stages it has and how
  * many diamonds are in it. Pressing a card starts that level.
+ *
+ * <p>A level that has not been unlocked yet is shown greyed out and cannot
+ * be pressed. A level that has been played shows the best number of diamonds
+ * found in it, because beating your own score is the reason to replay a
+ * level.
  *
  * <p>The list comes from the level files on disk, so a new level appears here
  * as soon as its file is dropped into the levels folder.
@@ -50,11 +56,12 @@ public class LevelSelectScreen implements Screen {
 
         root.add().height(24).row();
 
+        SaveData save = manager.game().saveData();
         List<Level> levels = catalogue.levels();
         for (int i = 0; i < levels.size(); i++) {
             final int index = i;
             Level level = levels.get(i);
-            root.add(levelCard(level, index)).pad(6).row();
+            root.add(levelCard(level, index, save)).pad(6).row();
         }
 
         // If a level file could not be loaded, say so rather than silently
@@ -77,16 +84,21 @@ public class LevelSelectScreen implements Screen {
         stage.addActor(root);
     }
 
-    /** Builds one card: the level name, and what is in it. */
-    private Table levelCard(Level level, int index) {
+    /**
+     * Builds one card: the level name, and what is in it.
+     *
+     * <p>A locked level is dimmed and has no listener, so pressing it does
+     * nothing.
+     */
+    private Table levelCard(Level level, int index, SaveData save) {
+        boolean unlocked = save.isUnlocked(index);
+
         Table card = new Table();
         card.setSkin(manager.skin());
 
         Label name = new Label(level.name(),
                 manager.skin().get("heading", Label.LabelStyle.class));
-        Label detail = new Label(
-                level.stageCount() + (level.stageCount() == 1 ? " stage" : " stages")
-                        + "   -   " + level.totalDiamonds() + " diamonds",
+        Label detail = new Label(detailText(level, index, save, unlocked),
                 manager.skin().get("labelDim", Label.LabelStyle.class));
 
         card.add(name).left().row();
@@ -95,14 +107,43 @@ public class LevelSelectScreen implements Screen {
         card.pack();
         card.setSize(Math.max(260f, card.getWidth()), card.getHeight());
 
-        // The whole card is the button.
-        card.addListener(new ClickListener() {
-            @Override
-            public void clicked(InputEvent event, float x, float y) {
-                manager.setScreen(new GameScreen(manager, index));
-            }
-        });
+        if (unlocked) {
+            // The whole card is the button.
+            card.addListener(new ClickListener() {
+                @Override
+                public void clicked(InputEvent event, float x, float y) {
+                    manager.setScreen(new GameScreen(manager, index));
+                }
+            });
+        } else {
+            // A locked level is dimmed, so it reads as not yet available.
+            card.setColor(1f, 1f, 1f, 0.45f);
+        }
         return card;
+    }
+
+    /**
+     * The second line of a card.
+     *
+     * <p>It says what is in the level, and adds the player's best score for
+     * a level that has been played.
+     */
+    private String detailText(Level level, int index, SaveData save, boolean unlocked) {
+        if (!unlocked) {
+            return "locked - finish the level before it to play this one";
+        }
+        StringBuilder text = new StringBuilder();
+        text.append(level.stageCount())
+                .append(level.stageCount() == 1 ? " stage" : " stages")
+                .append("   -   ")
+                .append(level.totalDiamonds())
+                .append(" diamonds");
+
+        int best = save.bestDiamonds(index);
+        if (best > 0) {
+            text.append("   -   best ").append(best);
+        }
+        return text.toString();
     }
 
     @Override

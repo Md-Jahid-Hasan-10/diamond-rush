@@ -91,6 +91,19 @@ public final class GameConfig {
     public static final int SPIKE_WARNING_TICKS = 20;
 
     // ---------------------------------------------------------------------
+    // Stages and levels
+    // ---------------------------------------------------------------------
+
+    /**
+     * How long the fade between two stages lasts, in seconds.
+     *
+     * <p>The fade is half out and half in, so this is the time from the start
+     * of one stage to the start of the next. It is long enough that the
+     * change reads as a deliberate transition rather than a jump cut.
+     */
+    public static final float STAGE_TRANSITION_SECONDS = 0.8f;
+
+    // ---------------------------------------------------------------------
     // World
     // ---------------------------------------------------------------------
 

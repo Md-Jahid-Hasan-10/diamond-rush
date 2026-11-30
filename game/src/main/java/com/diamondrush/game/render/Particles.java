@@ -114,6 +114,19 @@ public final class Particles {
     }
 
     /**
+     * Removes every particle.
+     *
+     * <p>Used when the stage changes, so the dust of the old room does not
+     * drift across the new one.
+     */
+    public void clear() {
+        for (Speck speck : specks) {
+            speck.life = 0f;
+        }
+        specks.clear();
+    }
+
+    /**
      * Moves the particles on.
      *
      * @param delta seconds since the last frame

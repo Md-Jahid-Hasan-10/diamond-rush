@@ -38,6 +38,7 @@ public final class LevelFormat {
         TILE_LEGEND.put('|', Tile.GATE_OPEN);
         TILE_LEGEND.put('D', Tile.DOOR_CLOSED);
         TILE_LEGEND.put('E', Tile.DOOR_OPEN);
+        TILE_LEGEND.put('X', Tile.EXIT);
     }
 
     /** The settings a level file may contain. */

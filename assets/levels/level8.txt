@@ -1,0 +1,121 @@
+// The Tidewrought Halls
+//
+// The eighth level is the first one with exits.
+//
+// An exit is written as an X in the grid. It is the way out of a stage, and
+// the player has to walk onto it to finish the stage. A stage with no exit is
+// finished by collecting every diamond in it instead, which is how all the
+// earlier levels work.
+//
+// Having an exit means the level author decides where a stage ends. That
+// matters when the last diamond is not where you want the player to stop.
+//
+//   #  wall          .  floor        (space) pit
+//   X  exit
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+name=The Tidewrought Halls
+
+// ---------------------------------------------------------------- stage 1
+// A plain room with an exit in the far corner.
+//
+// The exit is only open once the diamonds are gone, so the player has to
+// sweep the room before they can leave. The diamond in the corner is the
+// last one, and it is right next to the exit.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #.............X#   <- the exit
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#.............X#
+#..............#
+################
+
+player=1,1
+checkpoints=3,1
+diamonds=12,3;8,2
+
+// ---------------------------------------------------------------- stage 2
+// The exit is in the middle of the room this time, so the player has to
+// walk past it to get the diamond and then come back.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #.......X......#   <- the exit
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#.......X......#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=4,1
+diamonds=14,3;6,2
+
+// ---------------------------------------------------------------- stage 3
+// The exit is behind a door.
+//
+// The player has to find the key, open the door, and then walk out. The
+// door is on the only route to the exit, so the exit cannot be reached by
+// accident.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #......D.......#   <- the door
+//       #.............X#   <- the exit
+//       ################
+@################
+#..............#
+#..............#
+#......D.......#
+#.............X#
+################
+
+player=1,1
+checkpoints=2,1
+keys=gold:4,3
+doors=gold:7,3
+diamonds=13,2;2,4
+
+// ---------------------------------------------------------------- stage 4
+// The exit is on the far side of a row of timed spikes.
+//
+// The player has to wait for the spikes to go down, walk through, and then
+// step onto the exit before they come up again.
+//
+// The spikes sit at (5,2), (6,2) and (7,2).
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #....%%%.......#   <- the timed spikes
+//       #.............X#   <- the exit
+//       #..............#
+//       ################
+@################
+#..............#
+#....%%%.......#
+#.............X#
+#..............#
+################
+
+player=1,1
+checkpoints=4,1
+diamonds=6,4;14,1
