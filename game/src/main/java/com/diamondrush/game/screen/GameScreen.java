@@ -27,6 +27,9 @@ import com.diamondrush.game.render.Particles;
 import com.diamondrush.game.render.TileRenderer;
 import com.diamondrush.game.ui.Hud;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * The screen where the game is actually played.
  *
@@ -180,6 +183,23 @@ public class GameScreen implements Screen {
                     cameraRig.shake(4f);
                     dustAtPlayer();
                 }
+                case KEY_PICKED_UP -> {
+                    // A small ring of sparkles in the key's own colour.
+                    cameraRig.shake(1.5f);
+                    sparkleAtPlayer();
+                }
+                case DOOR_OPENED -> {
+                    cameraRig.shake(3f);
+                    dustAtPlayer();
+                }
+                case SWITCH_FLIPPED -> {
+                    cameraRig.shake(2f);
+                    dustAtPlayer();
+                }
+                case GATE_OPENED -> {
+                    cameraRig.shake(3f);
+                    dustAtPlayer();
+                }
             }
         }
     }
@@ -238,9 +258,12 @@ public class GameScreen implements Screen {
 
         // Row 0 of the grid is the top of the stage, and the tile renderer
         // flips the rows for us.
-        tileRenderer.draw(batch, grid, geometry);
+        tileRenderer.draw(batch, grid, geometry, doorColours());
 
         drawDiamonds();
+        entityRenderer.drawKeys(batch, state.keysOnFloor(), geometry);
+        entityRenderer.drawGates(batch, state, geometry);
+        entityRenderer.drawSwitchesAndGates(batch, state, geometry);
         entityRenderer.drawBoulders(batch, state.boulders(), geometry, alpha);
         drawPlayer(alpha);
 
@@ -254,8 +277,7 @@ public class GameScreen implements Screen {
     }
 
     /** Draws the diamonds still lying on the floor. */
-    private void drawDiamonds() {
-        for (Pos pos : state.remainingDiamonds()) {
+    private void drawDiamonds() {        for (Pos pos : state.remainingDiamonds()) {
             float x = geometry.centerX(pos.x()) - GameConfig.TILE_SIZE * 0.5f;
             float y = geometry.centerY(pos.y()) - GameConfig.TILE_SIZE * 0.5f;
 
@@ -296,6 +318,21 @@ public class GameScreen implements Screen {
 
     private void drawHud() {
         hud.update(state, levelDiamonds);
+    }
+
+    /**
+     * The colour of each door, keyed by where the door is.
+     *
+     * <p>The stage knows which colour each door is; this turns that into the
+     * lookup the tile renderer wants, so the renderer does not have to know
+     * anything about the level format.
+     */
+    private Map<Pos, String> doorColours() {
+        Map<Pos, String> colours = new HashMap<>();
+        for (Map.Entry<String, Pos> entry : state.stage().doors().entrySet()) {
+            colours.put(entry.getValue(), entry.getKey());
+        }
+        return colours;
     }
 
     // ---------------------------------------------------------------------

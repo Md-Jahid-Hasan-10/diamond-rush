@@ -2,6 +2,7 @@ package com.diamondrush.core.level;
 
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
+import com.diamondrush.core.model.Tile;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -157,6 +158,18 @@ public final class LevelLoader {
         readColoured(settings, LevelFormat.KEY_DOORS, stage::addDoor);
         readColoured(settings, LevelFormat.KEY_SWITCHES, stage::addSwitch);
         readColoured(settings, LevelFormat.KEY_GATES, stage::addGate);
+
+        // The doors and gates in the settings are the ones that count, so
+        // the grid is brought into line with them. The settings say where
+        // the door is; the grid says what it is made of. Two places to
+        // write the same thing is two chances to disagree, so the settings
+        // win and the grid is corrected.
+        for (Pos pos : stage.doors().values()) {
+            grid.setTile(pos, Tile.DOOR_CLOSED);
+        }
+        for (Pos pos : stage.gates().values()) {
+            grid.setTile(pos, Tile.GATE_CLOSED);
+        }
 
         stage.setHammer(readSinglePosition(settings, LevelFormat.KEY_HAMMER, grid, "the hammer"));
         stage.setBoss(readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss"));

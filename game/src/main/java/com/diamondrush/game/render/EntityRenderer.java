@@ -7,8 +7,10 @@ import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.entities.Boulder;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
+import com.diamondrush.core.state.StageState;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Draws the things that sit on top of the tiles: boulders, and anything else
@@ -67,5 +69,92 @@ public final class EntityRenderer {
         batch.setColor(1f, 1f, 1f, 1f);
 
         batch.draw(assets.boulder(), x + offset, y + offset, size, size);
+    }
+
+    // ---------------------------------------------------------------------
+    // Keys, doors, switches and gates
+    // ---------------------------------------------------------------------
+
+    /**
+     * Draws the keys still lying on the floor.
+     *
+     * <p>Each key is tinted with its own colour, so a red key looks red and
+     * a blue key looks blue. The key art is a single gold shape, and the
+     * tint does the colouring, which means the shape only has to be drawn
+     * once.
+     */
+    public void drawKeys(SpriteBatch batch, Map<String, Pos> keysOnFloor,
+                         StageGeometry geometry) {
+        for (Map.Entry<String, Pos> entry : keysOnFloor.entrySet()) {
+            Pos pos = entry.getValue();
+            float x = geometry.worldX(pos.x());
+            float y = geometry.worldY(pos.y());
+
+            // A soft glow in the key's own colour, so the player can spot
+            // it from across the room.
+            Color glow = Palette.toColor(KeyColours.colourOf(entry.getKey()));
+            batch.setColor(glow.r, glow.g, glow.b, 0.25f);
+            batch.draw(assets.solid(0xFFFFFFFF),
+                    x + GameConfig.TILE_SIZE * 0.14f, y + GameConfig.TILE_SIZE * 0.14f,
+                    GameConfig.TILE_SIZE * 0.72f, GameConfig.TILE_SIZE * 0.72f);
+            batch.setColor(1f, 1f, 1f, 1f);
+
+            batch.setColor(glow.r, glow.g, glow.b, 1f);
+            batch.draw(assets.key(), x, y, GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+            batch.setColor(1f, 1f, 1f, 1f);
+        }
+    }
+
+    /**
+     * Draws the switches, and the gates they open.
+     *
+     * <p>A switch that is on is drawn brighter and gets a glow, so the
+     * player can tell at a glance that it has been flipped and does not
+     * need to go back to it.
+     */
+    public void drawSwitchesAndGates(SpriteBatch batch, StageState state,
+                                     StageGeometry geometry) {
+        for (Map.Entry<String, Pos> entry : state.stage().switches().entrySet()) {
+            Pos pos = entry.getValue();
+            float x = geometry.worldX(pos.x());
+            float y = geometry.worldY(pos.y());
+
+            if (state.isSwitchOn(entry.getKey())) {
+                // A lit switch glows in the accent colour.
+                Color glow = Palette.toColor(Palette.ACCENT);
+                batch.setColor(glow.r, glow.g, glow.b, 0.30f);
+                batch.draw(assets.solid(0xFFFFFFFF),
+                        x + GameConfig.TILE_SIZE * 0.08f, y + GameConfig.TILE_SIZE * 0.08f,
+                        GameConfig.TILE_SIZE * 0.84f, GameConfig.TILE_SIZE * 0.84f);
+                batch.setColor(1f, 1f, 1f, 1f);
+            }
+
+            batch.draw(assets.switchLever(), x, y,
+                    GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+        }
+    }
+
+    /**
+     * Draws the gates.
+     *
+     * <p>An open gate is drawn faintly, so it still reads as a doorway but
+     * does not look like a wall you cannot pass.
+     */
+    public void drawGates(SpriteBatch batch, StageState state,
+                          StageGeometry geometry) {
+        for (Map.Entry<String, Pos> entry : state.stage().gates().entrySet()) {
+            Pos pos = entry.getValue();
+            float x = geometry.worldX(pos.x());
+            float y = geometry.worldY(pos.y());
+
+            if (state.isGateOpen(entry.getKey())) {
+                // An open gate is faded back so the player can see through it.
+                batch.setColor(1f, 1f, 1f, 0.35f);
+            } else {
+                batch.setColor(1f, 1f, 1f, 1f);
+            }
+            batch.draw(assets.gate(), x, y, GameConfig.TILE_SIZE, GameConfig.TILE_SIZE);
+            batch.setColor(1f, 1f, 1f, 1f);
+        }
     }
 }

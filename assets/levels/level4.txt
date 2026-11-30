@@ -1,0 +1,78 @@
+// The Vault of Locks
+//
+// The fourth level. It teaches the three new mechanics one at a time, then
+// combines them:
+//
+//   stage 1 - a key and a door of the same colour
+//   stage 2 - a switch and the gate it opens, and a boulder that has to be
+//              pushed onto a second switch because the player cannot reach it
+//   stage 3 - two keys, two doors, and a gate, all in one room
+//
+// The column numbers in the comments are counted from the top left of the
+// grid, the same way the grid is written.
+
+name=The Vault of Locks
+
+// ---------------------------------------------------------------- stage 1
+// A red key on the left, a red door in the middle, and the diamonds on the
+// far side of it.
+//
+// Grid is 24 wide: 0 and 23 are the walls, so 1 to 22 is the room.
+@########################
+#......................#
+#......................#
+#......................#
+#......................#
+########################
+
+player=1,1
+keys=red:4,1
+doors=red:12,1
+diamonds=16,1;20,1;16,3
+
+// ---------------------------------------------------------------- stage 2
+// Two levers, two gates.
+//
+// lever1 is on row 3 and the player can simply walk onto it, which opens
+// the gate at x=10 on that row.
+//
+// lever2 is on row 1, at the far end of the corridor, and the player cannot
+// reach it on foot - the boulder is in the way and the boulder can only be
+// pushed forwards. So the boulder gets pushed along row 1 until it lands on
+// lever2, which opens the gate at x=16.
+//
+// Grid is 22 wide: 0 and 21 are the walls.
+@#####################
+#...................#
+#...................#
+#...................#
+#...................#
+#...................#
+#####################
+
+player=1,1
+boulders=4,1
+switches=lever1:3,3;lever2:12,1
+gates=lever1:10,3;lever2:16,1
+diamonds=18,1;13,3
+
+// ---------------------------------------------------------------- stage 3
+// Two doors of different colours and a gate, all in one room. The blue key
+// opens the blue door, the red key opens the red door, and the lever opens
+// the gate.
+//
+// Grid is 28 wide: 0 and 27 are the walls.
+@############################
+#..........................#
+#..........................#
+#..........................#
+#..........................#
+#..........................#
+############################
+
+player=1,1
+keys=red:3,1;blue:3,3
+doors=red:10,1;blue:16,1
+switches=lever1:22,1
+gates=lever1:25,1
+diamonds=13,1;19,1;25,3

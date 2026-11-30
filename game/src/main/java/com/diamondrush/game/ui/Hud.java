@@ -13,7 +13,10 @@ import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
 import com.diamondrush.core.state.DiamondCounter;
 import com.diamondrush.core.state.StageState;
 import com.diamondrush.game.render.Assets;
+import com.diamondrush.game.render.KeyColours;
 import com.diamondrush.game.render.Palette;
+
+import java.util.List;
 
 /**
  * The heads-up display: the diamond counter, and where the player is.
@@ -39,6 +42,18 @@ public final class Hud {
 
     private final Image diamondIcon;
 
+    /**
+     * The row of key icons showing what the player is carrying.
+     *
+     * <p>The row is emptied and refilled every update. That is cheap - there
+     * are only ever a handful of keys - and it means the inventory can never
+     * get out of step with the state.
+     */
+    private final Table keyRow;
+
+    /** The key art, tinted to the colour of each key. */
+    private final Texture keyTexture;
+
     private final Table panel;
 
     public Hud(Stage uiStage, Skin skin, Assets assets) {
@@ -59,6 +74,10 @@ public final class Hud {
         // number stays the thing you look at.
         diamondIcon.setSize(18f, 18f);
 
+        keyTexture = assets.key();
+        keyRow = new Table();
+        keyRow.setSkin(skin);
+
         panel = new Table();
         panel.setSkin(skin);
         panel.setFillParent(true);
@@ -69,6 +88,7 @@ public final class Hud {
         box.add(titleLabel).left().row();
         box.add(diamondIcon).padRight(6);
         box.add(counterLabel).left().row();
+        box.add(keyRow).left().row();
         box.add(placeLabel).left();
 
         panel.add(box);
@@ -103,6 +123,24 @@ public final class Hud {
             diamondIcon.setColor(Palette.toColor(Palette.TEXT_GOLD));
         } else {
             diamondIcon.setColor(Color.WHITE);
+        }
+
+        updateKeys(state.heldKeys());
+    }
+
+    /**
+     * Rebuilds the key inventory from the keys the player is holding.
+     *
+     * <p>Each key is drawn in its own colour, so the inventory matches the
+     * key on the floor and the door it opens.
+     */
+    private void updateKeys(List<String> heldKeys) {
+        keyRow.clearChildren();
+        for (String colour : heldKeys) {
+            Image icon = new Image(new TextureRegionDrawable(keyTexture));
+            icon.setSize(20f, 20f);
+            icon.setColor(Palette.toColor(KeyColours.colourOf(colour)));
+            keyRow.add(icon).padRight(4);
         }
     }
 

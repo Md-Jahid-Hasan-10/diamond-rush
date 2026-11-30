@@ -8,6 +8,8 @@ import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.StageGeometry;
 import com.diamondrush.core.model.Tile;
 
+import java.util.Map;
+
 /**
  * Draws the tile grid.
  *
@@ -44,14 +46,28 @@ public final class TileRenderer {
      * @param batch  the batch to draw with, already using the world camera
      * @param grid   the grid to draw
      * @param geometry where the stage sits in the world
+     * @param doorColours the colour of each door, keyed by position, or null
+     *                    when the stage has no doors
      */
-    public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry) {
+    public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry,
+                     Map<Pos, String> doorColours) {
         for (int y = 0; y < grid.height(); y++) {
             for (int x = 0; x < grid.width(); x++) {
-                Tile tile = grid.tileAt(new Pos(x, y));
-                drawTile(batch, tile, geometry.worldX(x), geometry.worldY(y));
+                Pos pos = new Pos(x, y);
+                Tile tile = grid.tileAt(pos);
+                String doorColour = doorColours == null ? null : doorColours.get(pos);
+                drawTile(batch, tile, geometry.worldX(x), geometry.worldY(y), doorColour);
             }
         }
+    }
+
+    /**
+     * Draws the whole grid, with no door colours.
+     *
+     * <p>Used by tests and by anything that only wants the plain look.
+     */
+    public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry) {
+        draw(batch, grid, geometry, null);
     }
 
     /**
@@ -59,8 +75,12 @@ public final class TileRenderer {
      *
      * <p>The grid uses {@code y = 0} at the top, but the world uses
      * {@code y = 0} at the bottom, so the row is flipped here.
+     *
+     * @param doorColour the colour name of the door at this tile, or null if
+     *                   this tile is not a door
      */
-    public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY) {
+    public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY,
+                         String doorColour) {
         float y = bottomY;
         Texture texture = textureFor(tile);
         if (texture == null) {
@@ -78,7 +98,28 @@ public final class TileRenderer {
             batch.setColor(1f, 1f, 1f, 1f);
         }
 
+        // A door is drawn in the colour of the key that opens it, so the
+        // player can see which key they need without reading the level file.
+        if (tile.isDoor() && doorColour != null) {
+            Color colour = Palette.toColor(KeyColours.colourOf(doorColour));
+            // The door art is dark brown, so it is tinted towards the key
+            // colour rather than replaced by it.
+            batch.setColor(
+                    0.45f + colour.r * 0.55f,
+                    0.45f + colour.g * 0.55f,
+                    0.45f + colour.b * 0.55f,
+                    1f);
+        }
+
         batch.draw(texture, x, y, tileSize, tileSize);
+        batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    /**
+     * Draws a single tile with no door colour.
+     */
+    public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY) {
+        drawTile(batch, tile, x, bottomY, null);
     }
 
     /** The texture that represents a tile, or null if the tile has no art yet. */

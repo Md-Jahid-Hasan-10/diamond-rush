@@ -47,7 +47,21 @@ public final class StageState {
     /** Key colours the player is carrying. */
     private final List<String> heldKeys = new ArrayList<>();
 
-    /** Which switches have been flipped, and whether they are on or off. */
+    /**
+     * The keys still lying on the floor, and where they are.
+     *
+     * <p>A key is removed from here when the player picks it up, and put
+     * back when the player dies, so the same key can be picked up again.
+     */
+    private final Map<String, Pos> keysOnFloor = new LinkedHashMap<>();
+
+    /**
+     * Which switches have been flipped, and whether they are on or off.
+     *
+     * <p>A switch latches: once it is on it stays on. A switch that toggled
+     * back and forth could be turned off by a boulder the player could not
+     * push any further, which would lock the level.
+     */
     private final Map<String, Boolean> switchStates = new LinkedHashMap<>();
 
     /** Door colours that have been opened. */
@@ -84,7 +98,15 @@ public final class StageState {
         /** A boulder rolled into an enemy and crushed it. */
         BOULDER_CRUSHED_ENEMY,
         /** The player stepped onto a diamond. */
-        DIAMOND_COLLECTED
+        DIAMOND_COLLECTED,
+        /** The player picked up a key. */
+        KEY_PICKED_UP,
+        /** The player used a key on a door. */
+        DOOR_OPENED,
+        /** A switch was flipped, by the player or by a boulder. */
+        SWITCH_FLIPPED,
+        /** A gate was opened by its switch. */
+        GATE_OPENED
     }
 
     public StageState(Stage stage) {
@@ -101,6 +123,7 @@ public final class StageState {
         for (String id : stage.switches().keySet()) {
             switchStates.put(id, Boolean.FALSE);
         }
+        this.keysOnFloor.putAll(stage.keys());
     }
 
     public Stage stage() {
@@ -140,6 +163,36 @@ public final class StageState {
 
     public List<String> heldKeys() {
         return Collections.unmodifiableList(heldKeys);
+    }
+
+    /**
+     * The keys still lying on the floor, and where they are.
+     *
+     * <p>The renderer draws these. A key the player is carrying is not in
+     * here, because it is not on the floor any more.
+     */
+    public Map<String, Pos> keysOnFloor() {
+        return Collections.unmodifiableMap(keysOnFloor);
+    }
+
+    /** The colour of the door at a position, or null if there is no door there. */
+    public String doorColourAt(Pos pos) {
+        for (Map.Entry<String, Pos> entry : stage.doors().entrySet()) {
+            if (entry.getValue().equals(pos)) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    /** The name of the switch at a position, or null if there is no switch there. */
+    public String switchAt(Pos pos) {
+        for (Map.Entry<String, Pos> entry : stage.switches().entrySet()) {
+            if (entry.getValue().equals(pos)) {
+                return entry.getKey();
+            }
+        }
+        return null;
     }
 
     public Map<String, Boolean> switchStates() {
@@ -236,6 +289,125 @@ public final class StageState {
         return openGates.contains(id);
     }
 
+    // ---------------------------------------------------------------------
+    // Keys, doors, switches and gates
+    // ---------------------------------------------------------------------
+
+    /**
+     * Picks up a key that is lying on the floor.
+     *
+     * <p>The key leaves the floor and goes into the player's hands. It can
+     * only be picked up once, because it is no longer on the floor after
+     * that.
+     *
+     * @return true if there was a key there to take
+     */
+    public boolean pickUpKey(Pos pos) {
+        String colour = null;
+        for (Map.Entry<String, Pos> entry : keysOnFloor.entrySet()) {
+            if (entry.getValue().equals(pos)) {
+                colour = entry.getKey();
+                break;
+            }
+        }
+        if (colour == null) {
+            return false;
+        }
+        keysOnFloor.remove(colour);
+        addKey(colour);
+        events.add(Event.KEY_PICKED_UP);
+        return true;
+    }
+
+    /**
+     * Puts a held key back on the floor.
+     *
+     * <p>Used when the player dies, so a key the player was carrying goes
+     * back to where it was picked up rather than vanishing.
+     */
+    public void dropHeldKeys() {
+        for (String colour : heldKeys) {
+            Pos pos = stage.keys().get(colour);
+            if (pos != null) {
+                keysOnFloor.put(colour, pos);
+            }
+        }
+        heldKeys.clear();
+    }
+
+    /**
+     * Tries to open the door at a position.
+     *
+     * <p>The rules are:
+     *
+     * <ul>
+     *   <li>The player must be holding a key of the same colour.</li>
+     *   <li>The key is <b>used up</b> when the door opens, so a door with
+     *       one key can only be opened once.</li>
+     *   <li>A door of a colour the player does not have stays shut, and the
+     *       player cannot walk through it.</li>
+     * </ul>
+     *
+     * @return true if the door opened
+     */
+    public boolean tryOpenDoor(Pos pos) {
+        String colour = doorColourAt(pos);
+        if (colour == null) {
+            return false;
+        }
+        if (!heldKeys.contains(colour)) {
+            // The wrong key, or no key at all. The door stays shut.
+            return false;
+        }
+        removeKey(colour);
+        openDoors.add(colour);
+        // The tile changes, which is what actually lets the player through.
+        grid.setTile(pos, Tile.DOOR_OPEN);
+        events.add(Event.DOOR_OPENED);
+        return true;
+    }
+
+    /**
+     * Flips a switch on, if it is not on already.
+     *
+     * <p>A switch latches. Once it is on it stays on, so a boulder that is
+     * pushed onto it cannot turn it back off and lock the level.
+     *
+     * <p>Flipping a switch opens the gate with the same name, if the stage
+     * has one.
+     *
+     * @return true if the switch was off and is now on
+     */
+    public boolean flipSwitch(String id) {
+        if (isSwitchOn(id)) {
+            return false;
+        }
+        switchStates.put(id, Boolean.TRUE);
+        events.add(Event.SWITCH_FLIPPED);
+
+        // The gate with the same name opens along with it.
+        if (stage.gates().containsKey(id)) {
+            openGate(id);
+            Pos gate = stage.gates().get(id);
+            grid.setTile(gate, Tile.GATE_OPEN);
+            events.add(Event.GATE_OPENED);
+        }
+        return true;
+    }
+
+    /**
+     * Flips the switch at a position, if there is one there.
+     *
+     * @return true if a switch was flipped
+     */
+    public boolean flipSwitchAt(Pos pos) {
+        String id = switchAt(pos);
+        if (id == null) {
+            return false;
+        }
+        return flipSwitch(id);
+    }
+
     public void setHasHammer(boolean hasHammer) {
         this.hasHammer = hasHammer;
     }
@@ -303,6 +475,11 @@ public final class StageState {
             grid.setTile(beyond, Tile.PIT_FILLED);
             events.add(Event.BOULDER_FILLED_PIT);
         }
+
+        // A boulder that lands on a switch flips it, the same way the player
+        // does. The switch latches, so the boulder cannot turn it back off
+        // and lock the level.
+        flipSwitchAt(beyond);
         return true;
     }
 
@@ -313,10 +490,25 @@ public final class StageState {
      * long as the boulder can move. If the boulder cannot move, the player
      * cannot move either - the boulder is in the way.
      *
+     * <p>Walking into a closed door tries to open it. This has to happen
+     * before the walkability check, because a closed door is not walkable
+     * and the player would otherwise be turned away before the key was ever
+     * tried.
+     *
      * @return true if the player started a step
      */
     public boolean tryMove(Direction direction) {
         Pos target = player.position().offset(direction);
+
+        // A closed door is not walkable, so it has to be opened before the
+        // walkability check. If the right key is not held, the door stays
+        // shut and the move is refused.
+        if (grid.contains(target) && grid.tileAt(target) == Tile.DOOR_CLOSED) {
+            if (!tryOpenDoor(target)) {
+                return false;
+            }
+        }
+
         if (!grid.isWalkable(target)) {
             return false;
         }
@@ -354,6 +546,10 @@ public final class StageState {
         // Standing on a diamond picks it up. The state does the counting, so
         // a diamond can never be collected twice.
         collectDiamond(player.position());
+
+        // Standing on a key picks it up, and standing on a switch flips it.
+        pickUpKey(player.position());
+        flipSwitchAt(player.position());
     }
 
     /** Advances the stage by one tick without the player moving. */

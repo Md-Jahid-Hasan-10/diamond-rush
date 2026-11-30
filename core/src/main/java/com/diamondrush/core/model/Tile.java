@@ -86,4 +86,29 @@ public enum Tile {
     public boolean acceptsBoulder() {
         return this == FLOOR || this == PIT || this == PIT_FILLED;
     }
+
+    /**
+     * True if this tile is a door, whether it is open or closed.
+     *
+     * <p>The rules need this to tell "the player walked into a door and it
+     * opened" apart from "the player walked into a wall".
+     */
+    public boolean isDoor() {
+        return this == DOOR_CLOSED || this == DOOR_OPEN;
+    }
+
+    /** True if this tile is a gate, whether it is open or closed. */
+    public boolean isGate() {
+        return this == GATE_CLOSED || this == GATE_OPEN;
+    }
+
+    /**
+     * True if this tile blocks the player and can be opened.
+     *
+     * <p>These are the tiles the player can unlock: a door with the right
+     * key, or a gate whose switch has been flipped.
+     */
+    public boolean isLocked() {
+        return this == DOOR_CLOSED || this == GATE_CLOSED;
+    }
 }

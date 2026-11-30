@@ -5,17 +5,18 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 4 complete** - boulders, pits and the puzzles they make.
+**Milestone 5 complete** - keys, doors, switches and gates.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
 select screen lists the levels found in `assets/levels/`.
 
-The third level, *The Sunken Cistern*, introduces boulders. Walk into one and
-you push it. Push it into a hole and the hole fills with rubble. Push it on
-into the room beyond and the rubble is left behind - a floor you can walk on.
-That is the whole puzzle, and the three stages of the level teach it one step
-at a time.
+The fourth level, *The Vault of Locks*, introduces keys and doors. Walk over a
+key and you pick it up - it appears in the HUD so you can see what you are
+carrying. Walk into a door of the same colour and it opens, using the key up.
+A door of the wrong colour stays shut. Levers open gates, and a boulder can be
+pushed onto a lever the player cannot reach, which is the one puzzle in the
+level that has to be solved with a rock.
 
 ## Requirements
 
@@ -101,6 +102,7 @@ the procedural fallback. Nothing else in the codebase changes.
 |---|---|
 | `game/src/main/java/.../render/Assets.java` | The art seam. The only file that loads art. |
 | `game/src/main/java/.../render/Palette.java` | Every colour in the game, in one place. |
+| `game/src/main/java/.../render/KeyColours.java` | The colours a key or a door can be. |
 | `game/src/main/java/.../render/Fonts.java` | Loads the two fonts. |
 | `game/src/main/java/.../render/TileRenderer.java` | Draws the tile grid. |
 | `game/src/main/java/.../render/CameraRig.java` | Follows the player, clamps to the stage, shakes. |
@@ -109,7 +111,7 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../ui/SkinFactory.java` | Builds the UI skin in code. |
 | `game/src/main/java/.../input/InputRouter.java` | Turns key presses into game actions. |
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
-| `game/src/main/java/.../ui/Hud.java` | The diamond counter and the stage name. |
+| `game/src/main/java/.../ui/Hud.java` | The diamond counter, the key inventory and the stage name. |
 | `game/src/main/java/.../level/LevelCatalogue.java` | Finds and loads the level files. |
 | `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
 | `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
@@ -213,6 +215,28 @@ this, with the walls lining the rows up for you:
 #############
 ```
 
+### Keys, doors, switches and gates
+
+A **key** is picked up by standing on it. The player can carry several at
+once, and the HUD shows what they are holding, in the colour of each key.
+
+A **door** is opened by walking into it while holding a key of the same
+colour. The key is **used up** when the door opens, so one key opens one
+door. A door of a colour the player does not have stays shut, and the player
+cannot walk through it.
+
+A **switch** (a lever) is flipped by standing on it. A switch **latches**:
+once it is on it stays on. That matters because a switch that toggled back and
+forth could be turned *off* by a boulder the player could not push any
+further, which would lock the level for good.
+
+A **gate** is opened by the switch with the same name. A gate blocks the
+player until it is open.
+
+A **boulder** pushed onto a switch flips it too. That gives a level a puzzle
+the player cannot solve on foot: put a lever somewhere the player cannot
+reach, and the boulder becomes the key.
+
 ### Diamonds
 
 A diamond is picked up by standing on it, and it is counted once and once
@@ -225,9 +249,14 @@ never take away a diamond you had already banked.
 
 The rules never draw anything. When something happens during a tick they
 record an **event** - `DIAMOND_COLLECTED`, `BOULDER_FILLED_PIT`,
-`BOULDER_CRUSHED_ENEMY` - and the renderer decides what that should look
-like. A boulder landing shakes the camera and throws up dust; picking up a
-diamond throws up sparkles. The rules do not know that cameras or dust exist.
+`BOULDER_CRUSHED_ENEMY`, `KEY_PICKED_UP`, `DOOR_OPENED`, `SWITCH_FLIPPED`,
+`GATE_OPENED` - and the renderer decides what that should look like. A boulder
+landing shakes the camera and throws up dust; picking up a diamond throws up
+sparkles. The rules do not know that cameras or dust exist.
+
+The events belong to the tick they happened in. The list is cleared at the
+start of the next tick, so the renderer sees everything that happened during
+the tick it is about to draw and nothing else.
 
 ## Adding a new level
 
@@ -335,6 +364,29 @@ it does not, the snake walks back and forth along the path.
 snakes=6,3:6,3>7,3>8,3>7,3
 ```
 
+### Colours and names
+
+A key and a door are named after their colour, and the game knows these
+names: `red`, `blue`, `green`, `yellow`, `purple`, `orange`, `white` and
+`black`. The key on the floor, the door it opens and the icon in the HUD all
+use the same colour.
+
+A name the game does not recognise still works - it falls back to gold - so a
+level can use a colour the game has never heard of without breaking. A
+**switch** and its **gate** are linked by sharing a name, and that name can be
+anything at all:
+
+```text
+keys=red:4,1
+doors=red:12,1
+switches=lever1:3,3
+gates=lever1:10,3
+```
+
+The doors and gates in the settings are the ones that count. The grid tile
+underneath is corrected to match, so you do not have to draw the door in the
+grid as well.
+
 ### Comments
 
 Anything after `//` is a comment and is ignored. Note that it is **two**
@@ -349,11 +401,16 @@ fails the build if a file is broken. That catches typos such as a ragged grid
 or a diamond placed off the edge of the map, before a player ever reaches the
 level.
 
-A broken file is easy to spot. An **unsolvable** file is not, so the boulder
-puzzles have their own test, `core/src/test/.../BoulderPuzzleTest.java`. It
-plays each stage with a scripted list of moves and checks that every diamond
-ends up collected. If you change a puzzle and break it, the build fails and
-tells you which stage stopped working.
+A broken file is easy to spot. An **unsolvable** file is not, so the puzzles
+have their own tests. `core/src/test/.../BoulderPuzzleTest.java` plays the
+boulder stages and `core/src/test/.../LockPuzzleTest.java` plays the key,
+door, switch and gate stages. Each one drives the real rules with a scripted
+list of moves and checks that every diamond ends up collected. If you change
+a puzzle and break it, the build fails and tells you which stage stopped
+working.
+
+**When you edit a puzzle, update the scripted moves in the same commit.** The
+scripted moves are the only proof the puzzle is still solvable.
 
 ## Roadmap
 
@@ -363,7 +420,7 @@ tells you which stage stopped working.
 | 2 | **Done** - grid, tiles, player movement, camera, first playable screen |
 | 3 | **Done** - level loading from data files, diamonds, the diamond counter |
 | 4 | **Done** - boulders, pits, and the puzzles they make |
-| 5 | Keys, doors, switches and gates |
+| 5 | **Done** - keys, doors, switches and gates |
 | 6 | Checkpoints and respawn |
 | 7 | Snakes and the hammer |
 | 8 | Spikes and traps |
