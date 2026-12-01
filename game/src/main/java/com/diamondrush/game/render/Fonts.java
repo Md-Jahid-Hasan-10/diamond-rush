@@ -51,7 +51,7 @@ public final class Fonts {
     }
 
     private static BitmapFont create(String path, int size, boolean pixelPerfect) {
-        FileHandle file = com.badlogic.gdx.Gdx.files.internal(path);
+        FileHandle file = com.diamondrush.game.GameAssets.file(path);
         if (!file.exists()) {
             throw new GdxRuntimeException(
                     "Font not found at " + path + ". It should be in the assets folder.");

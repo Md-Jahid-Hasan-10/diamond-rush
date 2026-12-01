@@ -13,6 +13,27 @@ sourceSets.main.resources.srcDirs += [rootProject.file('assets').path]
 
 application {
     mainClass = 'com.diamondrush.game.lwjgl3.DesktopLauncher'
+    applicationName = 'diamond-rush'
+}
+
+// The game reads its level files and fonts with `Gdx.files.internal(...)`,
+// which looks in the *working directory* rather than on the classpath. The
+// assets are packed inside the jar as well, so that they travel with the
+// code, but the game still needs a real folder next to the jar.
+//
+// This copies the assets folder into the distribution, next to `bin` and
+// `lib`, so an unpacked distribution is a complete, playable game.
+distributions {
+    main {
+        distributionBaseName = 'diamond-rush'
+        contents {
+            // The jar, the natives and the start scripts all come from the
+            // application plugin itself.
+            from(rootProject.file('assets')) {
+                into 'assets'
+            }
+        }
+    }
 }
 
 dependencies {
@@ -40,5 +61,11 @@ dependencies {
 
 // `./gradlew :game:run` starts the desktop client.
 run {
+    workingDir = rootProject.file('assets')
+}
+
+// The tests run in the assets folder too, so that a test which looks for the
+// game's data files finds them in the same place the game would.
+test {
     workingDir = rootProject.file('assets')
 }

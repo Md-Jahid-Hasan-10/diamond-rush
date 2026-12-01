@@ -193,12 +193,13 @@ public final class Assets implements Disposable {
      * breaks.
      */
     public void loadAtlas() {
-        if (!com.badlogic.gdx.Gdx.files.internal(ATLAS_PATH).exists()) {
+        com.badlogic.gdx.files.FileHandle file =
+                com.diamondrush.game.GameAssets.file(ATLAS_PATH);
+        if (!file.exists()) {
             return;
         }
         com.badlogic.gdx.graphics.g2d.TextureAtlas atlas =
-                new com.badlogic.gdx.graphics.g2d.TextureAtlas(
-                        com.badlogic.gdx.Gdx.files.internal(ATLAS_PATH));
+                new com.badlogic.gdx.graphics.g2d.TextureAtlas(file);
         for (com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion region : atlas.getRegions()) {
             atlasRegions.put(region.name, region);
         }

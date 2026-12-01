@@ -1,6 +1,5 @@
 package com.diamondrush.game.level;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.diamondrush.core.level.Level;
 import com.diamondrush.core.level.LevelFormatException;
@@ -49,7 +48,7 @@ public final class LevelCatalogue {
     }
 
     private void load(String folder) {
-        FileHandle directory = Gdx.files.internal(folder);
+        FileHandle directory = com.diamondrush.game.GameAssets.root().child(folder);
         if (!directory.exists() || !directory.isDirectory()) {
             problems.add("No levels folder at '" + folder + "'");
             return;
