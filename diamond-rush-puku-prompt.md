@@ -18,7 +18,12 @@ You are helping me build a single-player, tile-based puzzle-adventure game in Ja
 
 ## The game
 
-The game is an adventure through ancient temples. It is inspired by the genre of the old Java phone game Diamond Rush, but it must be an **original game**: your own code, your own name, story, characters, levels, and placeholder or self-drawn graphics and sounds. Do not copy any code, art, music, sound or level layout from any existing game. It is for me and my friends only, not a public release.
+The game is an adventure through ancient temples. It is inspired by the genre of the old Java phone game Diamond Rush, but it must be an **original game**: your own code, your own name, story, characters, levels, and placeholder or self-drawn graphics and sounds. Do not copy any code, art, music, sound or level layout from any existing game.
+
+> **Note (later addition):** the game is now released publicly under the MIT
+> Licence. The originality requirement above still holds — everything in this
+> project is our own work, and the only third-party assets are two
+> SIL Open Font Licence fonts, recorded in `CREDITS.md`.
 
 ### Structure
 - The game has several **levels** (temples).
