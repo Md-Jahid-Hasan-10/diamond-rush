@@ -68,4 +68,13 @@ run {
 // game's data files finds them in the same place the game would.
 test {
     workingDir = rootProject.file('assets')
+    // Some tests check the built game - they open the zip and unpack it. The
+    // zip has to exist before they run, or they fail on a clean checkout
+    // where nothing has been built yet. Making the test depend on the
+    // distribution means `./gradlew test` works from a fresh clone.
+    dependsOn tasks.named('distZip')
+    // The zip itself is the input, rather than the whole distributions
+    // folder. The folder is shared with distTar, and using it would pull
+    // that task in as well.
+    inputs.file(layout.buildDirectory.file('distributions/diamond-rush-0.0.1.zip'))
 }
