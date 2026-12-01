@@ -91,7 +91,9 @@ public class LevelSelectScreen implements Screen {
      * nothing.
      */
     private Table levelCard(Level level, int index, SaveData save) {
-        boolean unlocked = save.isUnlocked(index);
+        // The save is keyed by the level's name, so it survives the level
+        // files being renumbered.
+        boolean unlocked = save.isUnlocked(level.name());
 
         Table card = new Table();
         card.setSkin(manager.skin());
@@ -139,7 +141,7 @@ public class LevelSelectScreen implements Screen {
                 .append(level.totalDiamonds())
                 .append(" diamonds");
 
-        int best = save.bestDiamonds(index);
+        int best = save.bestDiamonds(level.name());
         if (best > 0) {
             text.append("   -   best ").append(best);
         }

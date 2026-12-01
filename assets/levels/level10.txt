@@ -1,0 +1,64 @@
+// Ashen Gate
+//
+// The first level. It introduces nothing but walking and picking up diamonds,
+// so the player can learn the controls without anything else happening.
+//
+// The '@' at the start of the first grid row marks where the grid begins.
+// The rows below it are plain, one character per tile.
+//
+//   #  wall          .  floor        (space) pit
+//   ^  spikes       %  timed spikes  C  cracked wall
+//   /  closed gate  |  open gate
+//   D  closed door  E  open door
+//
+// Diamonds are not drawn in the grid. They are listed on the "diamonds="
+// line, because a diamond is an object rather than a kind of ground.
+//
+// Positions are x,y and count from the top left of the grid.
+
+name=Ashen Gate
+
+// ---------------------------------------------------------------- stage 1
+@################
+#..............#
+#..............#
+#..............#
+#..............#
+#..............#
+#..............#
+################
+
+player=1,2
+diamonds=6,4;8,4
+
+// ---------------------------------------------------------------- stage 2
+// A little room with a diamond walled in, so the player has to walk around
+// the long way round to reach it.
+@################
+#..............#
+#....####......#
+#....#..#......#
+#....#..#......#
+#....#..#......#
+#....####......#
+#..............#
+################
+
+player=1,1
+diamonds=6,4
+
+// ---------------------------------------------------------------- stage 3
+// The last stage has two diamonds, and the player has to cross the whole room
+// to get them.
+@##################
+#................#
+#................#
+#................#
+#................#
+#................#
+#................#
+#................#
+##################
+
+player=1,1
+diamonds=9,4;13,4

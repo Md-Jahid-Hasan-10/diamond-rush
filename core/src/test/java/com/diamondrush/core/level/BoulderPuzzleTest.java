@@ -32,7 +32,7 @@ class BoulderPuzzleTest {
     private static final Path LEVELS_FOLDER = Paths.get("..", "assets", "levels");
 
     /** The level with the boulder puzzles in it. */
-    private static final Path CISTERN = LEVELS_FOLDER.resolve("level3.txt");
+    private static final Path CISTERN = LEVELS_FOLDER.resolve("level12.txt");
 
     private static Level load(Path path) {
         try {

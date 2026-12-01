@@ -230,9 +230,10 @@ public final class StageState {
         }
         this.keysOnFloor.putAll(stage.keys());
         // The boss is built from the stage's own spec, so a stage with no
-        // boss simply has none.
+        // boss simply has none. The health comes from the spec too, so a
+        // level can make its boss tougher or easier to beat.
         if (stage.hasBoss()) {
-            this.boss = new Boss(stage.bossSpec());
+            this.boss = new Boss(stage.bossSpec(), stage.bossSpec().maxHealth());
         } else {
             this.boss = null;
         }

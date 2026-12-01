@@ -1,41 +1,126 @@
-// Hollow Vault
+// The Weeping Vault
 //
-// The second level. It uses the same handful of diamonds but arranges them so
-// the player has to cross a wider stage, and it adds a checkpoint so the
-// counter has something to bank against.
+// The second real level. Three stages, and a boss at the end.
+//
+// The new thing this level teaches is the boulder as a plug. A pit is a hole
+// in the floor, and walking into one kills the player. A boulder pushed into
+// a pit fills it with rubble, and the rubble stays there even if the boulder
+// is pushed on. So a boulder is a plug: push it into a hole to fill the hole,
+// then push it on into the room beyond, and the rubble you left behind is a
+// floor you can walk on.
+//
+//   stage 1 - a hole in a wall, and a boulder to plug it
+//   stage 2 - the same hole, but the boulder is on the far side, so it has to
+//              be pushed back through
+//   stage 3 - the arena. The Guardian of the Deep, this time walking a route
+//              that turns a corner.
+//
+// The Guardian's route turns a corner this time, from (7,4) down to (7,2)
+// and then along to (13,2). The player has to work out which side of it they
+// are on and walk round to reach the other. It takes four hits.
+//
+//   #  wall          .  floor        (space) pit
+//   X  exit
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// The boss is written as three settings:
+//
+//   boss=x,y           where the Guardian starts
+//   bossroute=x,y>...  the waypoints it walks between, with ">" between them
+//   bosshealth=4       how many hits it takes to kill it
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
 
-name=Hollow Vault
+name=The Weeping Vault
 
 // ---------------------------------------------------------------- stage 1
-@########################
-#......................#
-#......................#
-#......................#
-#......................#
-#......................#
-#......................#
-#......................#
-########################
+// A hole in the wall on the right. The boulder sits just to the left of it.
+//
+// Push the boulder into the hole, then push it on into the room beyond. The
+// rubble it leaves in the hole is what lets you walk through.
+//
+//   x:  01234567890123
+// row:  ##############
+//       #............#
+//       #............#
+//       #....... ....#   <- the hole
+//       #......#.....#
+//       #............#
+//       ##############
+@##############
+#............#
+#............#
+#....... ....#
+#......#.....#
+#............#
+##############
 
-player=1,1
-diamonds=8,4;12,4;18,4
-checkpoints=1,6
+player=1,3
+checkpoints=2,1
+boulders=6,3
+diamonds=10,3;12,1
 
 // ---------------------------------------------------------------- stage 2
-// A long corridor with a walled-off chamber on the right.
-@##########################
-#........................#
-#........................#
-#..........####..........#
-#..........#..#..........#
-#..........#..#..........#
-#..........#..#..........#
-#..........####..........#
-#........................#
-#........................#
-#........................#
-##########################
+// The same hole, but the boulder starts on the far side of it.
+//
+// The player has to get into the right hand room first, and then push the
+// boulder back the other way through the hole.
+//
+// The checkpoint is at the top, so a death costs the walk back to the top of
+// the room rather than the whole level.
+@##############
+#............#
+#............#
+#....... ....#
+#......#.....#
+#............#
+##############
+
+player=11,3
+checkpoints=11,1
+boulders=8,3
+diamonds=2,3;4,1
+
+// ---------------------------------------------------------------- stage 3
+// The arena.
+//
+// The Guardian walks an L-shaped route. It starts at (7,4), walks up to
+// (7,2), then walks right along row two to (13,2), then turns around and
+// comes back the way it came.
+//
+// The player enters at the left, at (1,1). The Guardian is on row four at
+// first, so it is below them. It stops at (7,4) facing up, towards the
+// player, and the player can swing at it from (7,5) or (6,4) or (8,4).
+//
+// The corner at (7,2) is the hard part of this fight. When the Guardian
+// reaches it, it is facing right, along the top of the room. The player has
+// to be on that side of it, which means getting past the corner while it is
+// still armoured.
+//
+// The exit is at (15,4), and it is barred until the Guardian is dead.
+//
+//   x:  012345678901234567
+// row:  ##################
+//       #................#
+//       #................#
+//       #................#
+//       #..............X.#   <- the exit, barred until the Guardian dies
+//       #................#
+//       ##################
+@##################
+#................#
+#................#
+#................#
+#..............X.#
+#................#
+##################
 
 player=1,1
-diamonds=13,5;20,2
-checkpoints=1,9
+checkpoints=2,1
+hammer=3,1
+boss=7,4
+bossroute=7,4>7,2>13,2
+bosshealth=4
+diamonds=15,4;3,3

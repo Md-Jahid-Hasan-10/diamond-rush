@@ -21,6 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SaveStoreTest {
 
+    private static final String FIRST = "The First Seal";
+    private static final String SECOND = "The Weeping Vault";
+
     @BeforeAll
     static void loadNatives() {
         // FileHandle reads the filesystem through native code.
@@ -33,9 +36,9 @@ class SaveStoreTest {
 
         SaveData save = store.load();
 
-        assertEquals(1, save.unlockedLevels(),
-                "A new game should have the first level unlocked");
-        assertEquals(0, save.bestDiamonds(0));
+        assertTrue(save.unlockedLevels().isEmpty(),
+                "A new game has nothing unlocked until the game says which level is first");
+        assertEquals(0, save.bestDiamonds(FIRST));
     }
 
     @Test
@@ -44,17 +47,19 @@ class SaveStoreTest {
         SaveStore store = new SaveStore(file);
 
         SaveData save = new SaveData();
-        save.record(0, 5, 8, 1200, true);
-        save.record(1, 3, 6, 900, true);
+        save.unlockFirstLevel(FIRST);
+        save.unlock(SECOND);
+        save.record(FIRST, 5, 8, 1200);
+        save.record(SECOND, 3, 6, 900);
         store.save(save);
 
         SaveData loaded = store.load();
 
-        assertEquals(3, loaded.unlockedLevels(),
-                "Two finished levels should have unlocked three");
-        assertEquals(5, loaded.bestDiamonds(0));
-        assertEquals(3, loaded.bestDiamonds(1));
-        assertEquals(1200, loaded.bestTicks(0));
+        assertTrue(loaded.isUnlocked(FIRST));
+        assertTrue(loaded.isUnlocked(SECOND));
+        assertEquals(5, loaded.bestDiamonds(FIRST));
+        assertEquals(3, loaded.bestDiamonds(SECOND));
+        assertEquals(1200, loaded.bestTicks(FIRST));
     }
 
     @Test
@@ -66,7 +71,7 @@ class SaveStoreTest {
 
         SaveData save = store.load();
 
-        assertEquals(1, save.unlockedLevels(),
+        assertTrue(save.unlockedLevels().isEmpty(),
                 "A broken save should be treated as a new game, not a crash");
     }
 
@@ -76,7 +81,8 @@ class SaveStoreTest {
         SaveStore store = new SaveStore(file);
 
         SaveData save = new SaveData();
-        save.record(0, 4, 8, 600, true);
+        save.unlockFirstLevel(FIRST);
+        save.record(FIRST, 4, 8, 600);
         store.save(save);
 
         File temporary = new File(folder, SaveStore.FILE_NAME + ".tmp");

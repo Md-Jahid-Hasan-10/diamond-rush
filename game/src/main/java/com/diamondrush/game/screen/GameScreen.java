@@ -481,6 +481,28 @@ public class GameScreen implements Screen {
                     checkpointFlare();
                     beginTransition();
                 }
+                case BOSS_OPENED -> {
+                    // The boss has opened up. This is the moment the player
+                    // has been waiting for, so it gets a little flash.
+                    cameraRig.shake(1.5f);
+                    bossFlare();
+                }
+                case BOSS_HURT -> {
+                    // A hit landed. A firm shake, and a burst of sparks.
+                    cameraRig.shake(7f);
+                    bossFlare();
+                }
+                case BOSS_BLOCKED -> {
+                    // The hammer bounced off the plates. A smaller shake,
+                    // so the player can tell the two apart.
+                    cameraRig.shake(3f);
+                }
+                case BOSS_DEFEATED -> {
+                    // The boss is down. The exit opens, and the whole room
+                    // shakes.
+                    cameraRig.shake(10f);
+                    bossFlare();
+                }
             }
         }
 
@@ -518,11 +540,15 @@ public class GameScreen implements Screen {
         LevelResult result = run.result();
 
         SaveData save = manager.game().saveData();
-        int bestDiamonds = save.bestDiamonds(levelIndex);
+        // The save is keyed by the level's name rather than its place in the
+        // list, so renumbering the level files never moves a score onto the
+        // wrong level.
+        String levelName = level.name();
+        int bestDiamonds = save.bestDiamonds(levelName);
         boolean isBest = result.diamonds() > bestDiamonds;
 
-        save.record(levelIndex, result.diamonds(), result.totalDiamonds(),
-                result.ticks(), true);
+        save.record(levelName, result.diamonds(), result.totalDiamonds(),
+                result.ticks());
         manager.game().writeSave();
 
         manager.setScreen(new ResultsScreen(manager, result, levelIndex,
@@ -598,6 +624,27 @@ public class GameScreen implements Screen {
                 GameConfig.TILE_SIZE * 0.11f, 0.55f);
     }
 
+    /**
+     * Throws up a ring of sparks at the boss.
+     *
+     * <p>The sparks are the colour of the boss's core, so the effect reads
+     * as its core flaring. It is used when the boss opens up, when it is
+     * hurt, and when it dies.
+     */
+    private void bossFlare() {
+        com.diamondrush.core.entities.Boss boss = state.boss();
+        if (boss == null) {
+            return;
+        }
+        Pos pos = boss.position();
+        particles.burst(
+                geometry.worldX(pos.x()) + GameConfig.TILE_SIZE * 0.5f,
+                geometry.worldY(pos.y()) + GameConfig.TILE_SIZE * 0.5f,
+                16, GameConfig.TILE_SIZE * 2.1f,
+                Palette.BOSS_CORE,
+                GameConfig.TILE_SIZE * 0.13f, 0.6f);
+    }
+
     // ---------------------------------------------------------------------
     // Drawing
     // ---------------------------------------------------------------------
@@ -621,7 +668,8 @@ public class GameScreen implements Screen {
         // Row 0 of the grid is the top of the stage, and the tile renderer
         // flips the rows for us. The grid is read from the state every frame
         // because a respawn replaces it with the checkpoint's copy.
-        tileRenderer.draw(batch, state.grid(), geometry, doorColours(), state.spikeTraps());
+        tileRenderer.draw(batch, state.grid(), geometry, doorColours(),
+                state.spikeTraps(), state.isExitSealed());
 
         drawDiamonds();
         entityRenderer.drawKeys(batch, state.keysOnFloor(), geometry);
@@ -631,6 +679,7 @@ public class GameScreen implements Screen {
         entityRenderer.drawHammerOnFloor(batch, state, geometry);
         entityRenderer.drawBoulders(batch, state.boulders(), geometry, alpha);
         entityRenderer.drawSnakes(batch, state.snakes(), geometry, alpha);
+        entityRenderer.drawBoss(batch, state.boss(), geometry, alpha);
         drawPlayer(alpha);
         drawSwing(delta);
 

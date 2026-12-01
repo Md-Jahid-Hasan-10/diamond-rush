@@ -245,6 +245,7 @@ public final class LevelLoader {
     private static void readBoss(Stage stage, Map<String, String> settings, Grid grid) {
         Pos start = readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss");
         List<Pos> route = readBossRoute(settings, grid);
+        int health = readInt(settings, LevelFormat.KEY_BOSS_HEALTH, GameConfig.BOSS_HEALTH);
 
         if (start == null) {
             if (route.isEmpty()) {
@@ -257,7 +258,7 @@ public final class LevelLoader {
 
         if (route.isEmpty()) {
             // A boss with no route just sits where it was put.
-            stage.setBossSpec(new BossSpec(start, List.of(start)));
+            stage.setBossSpec(new BossSpec(start, List.of(start), health));
             return;
         }
 
@@ -266,7 +267,29 @@ public final class LevelLoader {
         if (!route.get(0).equals(start)) {
             route.add(0, start);
         }
-        stage.setBossSpec(new BossSpec(start, route));
+        stage.setBossSpec(new BossSpec(start, route, health));
+    }
+
+    /**
+     * Reads a plain number from a setting.
+     *
+     * <p>Used for the settings that tune a fight rather than place something
+     * in the world, like how many hits the boss takes.
+     *
+     * @param fallback what to use when the setting is not there
+     * @return the number in the setting, or the fallback
+     */
+    private static int readInt(Map<String, String> settings, String key, int fallback) {
+        String value = settings.get(key);
+        if (value == null || value.isEmpty()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException e) {
+            throw new LevelFormatException(
+                    "Expected " + key + " to be a number but found: '" + value + "'");
+        }
     }
 
     /**

@@ -101,7 +101,16 @@ public class ResultsScreen implements Screen {
 
         if (levelIndex + 1 < levelCount) {
             root.add(button("NEXT LEVEL",
-                    () -> manager.setScreen(new GameScreen(manager, levelIndex + 1))))
+                    () -> {
+                        // Finishing this level unlocks the next one. The
+                        // unlock is by name, so renumbering the level files
+                        // does not lose it.
+                        String nextName = manager.game().levels()
+                                .level(levelIndex + 1).name();
+                        save.unlock(nextName);
+                        manager.game().writeSave();
+                        manager.setScreen(new GameScreen(manager, levelIndex + 1));
+                    }))
                     .width(240).height(48).pad(4).row();
         }
         root.add(button("PLAY AGAIN", () -> manager.setScreen(
@@ -141,13 +150,15 @@ public class ResultsScreen implements Screen {
      * @return the text, or null if there is nothing worth saying
      */
     private String bestText() {
-        int bestTicks = save.bestTicks(levelIndex);
+        // The save is keyed by the level's name.
+        String levelName = result.levelName();
+        int bestTicks = save.bestTicks(levelName);
         if (bestTicks < 0) {
             // The level has never been played before, so there is no best
             // run to compare this one with.
             return null;
         }
-        int bestDiamonds = save.bestDiamonds(levelIndex);
+        int bestDiamonds = save.bestDiamonds(levelName);
         int seconds = Math.round(bestTicks * GameConfig.TICK_SECONDS);
         return "best: " + bestDiamonds + " diamonds in " + seconds + "s";
     }

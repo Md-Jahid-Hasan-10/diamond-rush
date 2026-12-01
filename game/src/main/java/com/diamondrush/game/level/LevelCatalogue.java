@@ -60,10 +60,15 @@ public final class LevelCatalogue {
         FileHandle[] files = directory.list((file) ->
                 file.getName().toLowerCase().endsWith(LEVEL_EXTENSION));
 
-        // Sort by name so level1 comes before level2 before level10.
+        // Sort by the number in the name so level1 comes before level2
+        // before level10. A plain string sort would put level10 between
+        // level1 and level2, because a string is compared letter by letter
+        // and the "0" of "10" sorts before the "2" of "2".
         List<FileHandle> sorted = new ArrayList<>();
         Collections.addAll(sorted, files);
-        sorted.sort(Comparator.comparing(FileHandle::name));
+        sorted.sort(Comparator.comparingInt((FileHandle file) ->
+                        levelNumber(file.name()))
+                .thenComparing(FileHandle::name));
 
         for (FileHandle file : sorted) {
             try {
@@ -79,6 +84,31 @@ public final class LevelCatalogue {
     /** The levels that loaded successfully. */
     public List<Level> levels() {
         return Collections.unmodifiableList(levels);
+    }
+
+    /**
+     * The number in a level file's name, so the files sort into the order a
+     * player expects.
+     *
+     * <p>Level files are called "level1.txt", "level2.txt" and so on, and the
+     * number decides which level comes first. Comparing the names as plain
+     * text would sort "level10.txt" in the middle, because a string is
+     * compared letter by letter and "1" comes before "0".
+     *
+     * <p>A file with no number in its name sorts after all the numbered ones,
+     * so a level can be added with any name at all and still be picked up.
+     */
+    static int levelNumber(String fileName) {
+        String digits = fileName.replaceAll("\\D+", "");
+        if (digits.isEmpty()) {
+            return Integer.MAX_VALUE;
+        }
+        try {
+            return Integer.parseInt(digits);
+        } catch (NumberFormatException e) {
+            // A number too big to be an int. Sort it after the real levels.
+            return Integer.MAX_VALUE;
+        }
     }
 
     public int count() {

@@ -114,7 +114,8 @@ public class MainMenuScreen implements Screen {
     private int firstUnlockedLevel() {
         int count = manager.game().levels().count();
         for (int i = 0; i < count; i++) {
-            if (manager.game().saveData().isUnlocked(i)) {
+            if (manager.game().saveData().isUnlocked(
+                    manager.game().levels().level(i).name())) {
                 return i;
             }
         }

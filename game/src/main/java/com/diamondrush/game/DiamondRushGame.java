@@ -55,6 +55,11 @@ public class DiamondRushGame extends Game {
         saveStore = new SaveStore();
         saveData = saveStore.load();
 
+        // The first level is always playable, whatever the save says.
+        if (levels.count() > 0) {
+            saveData.unlockFirstLevel(levels.level(0).name());
+        }
+
         screenManager = new ScreenManager(this);
 
         // The main menu is where the game starts.

@@ -55,6 +55,7 @@ public final class LevelFormat {
     public static final String KEY_HAMMER = "hammer";
     public static final String KEY_BOSS = "boss";
     public static final String KEY_BOSS_ROUTE = "bossroute";
+    public static final String KEY_BOSS_HEALTH = "bosshealth";
     public static final String KEY_EXIT = "exit";
 
     /**

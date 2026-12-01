@@ -1,5 +1,6 @@
 package com.diamondrush.core.level;
 
+import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.Tile;
 import org.junit.jupiter.api.Test;
@@ -306,6 +307,85 @@ class LevelLoaderTest {
         assertNull(stage.hammer());
         assertNull(stage.boss());
         assertNull(stage.exit());
+    }
+
+    @Test
+    void readsTheBossHealth() {
+        Level level = LevelLoader.load("""
+                name=Boss
+
+                @#####
+                #...#
+                #####
+
+                player=1,1
+                boss=3,1
+                bossroute=3,1
+                bosshealth=7
+                """);
+        Stage stage = level.stage(0);
+
+        assertEquals(7, stage.bossSpec().maxHealth(),
+                "The boss should take seven hits");
+    }
+
+    @Test
+    void aBossWithNoHealthTakesTheDefaultNumberOfHits() {
+        Level level = LevelLoader.load("""
+                name=Boss
+
+                @#####
+                #...#
+                #####
+
+                player=1,1
+                boss=3,1
+                bossroute=3,1
+                """);
+        Stage stage = level.stage(0);
+
+        assertEquals(GameConfig.BOSS_HEALTH, stage.bossSpec().maxHealth(),
+                "A boss with no health set should use the default");
+    }
+
+    @Test
+    void aBossHealthOfLessThanOneIsRaisedToOne() {
+        Level level = LevelLoader.load("""
+                name=Boss
+
+                @#####
+                #...#
+                #####
+
+                player=1,1
+                boss=3,1
+                bossroute=3,1
+                bosshealth=0
+                """);
+        Stage stage = level.stage(0);
+
+        assertEquals(1, stage.bossSpec().maxHealth(),
+                "A boss that could not be hit would be unwinnable");
+    }
+
+    @Test
+    void aBossHealthThatIsNotANumberIsAnError() {
+        LevelFormatException error = assertThrows(LevelFormatException.class,
+                () -> LevelLoader.load("""
+                        name=Boss
+
+                        @#####
+                        #...#
+                        #####
+
+                        player=1,1
+                        boss=3,1
+                        bossroute=3,1
+                        bosshealth=quite a lot
+                        """));
+
+        assertTrue(error.getMessage().contains("bosshealth"),
+                "The error should say which setting is wrong: " + error.getMessage());
     }
 
     @Test

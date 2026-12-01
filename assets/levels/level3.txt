@@ -1,89 +1,137 @@
-// The Sunken Cistern
+// The Vault of the Last Light
 //
-// The third level introduces boulders and pits.
+// The third real level. Three stages, and a boss at the end.
 //
-// A pit is written as a space in the grid. Walking into one kills the player,
-// so a pit is a hole in the floor. A boulder pushed into a pit fills it with
-// rubble, and the rubble stays there even if the boulder is pushed on.
+// This level brings the mechanics together rather than teaching one new
+// thing. The player has met all of them by now:
 //
-// That is the whole puzzle: a boulder is a plug. Push it into a hole to fill
-// the hole, then push it on into the room beyond, and the rubble you left
-// behind is a floor you can walk on.
+//   stage 1 - keys and doors. A key opens a door of the same colour, and is
+//              used up doing it.
+//   stage 2 - the traps. Timed spikes that flash before they fire, and a
+//              snake that patrols the row between them.
+//   stage 3 - the arena. The Guardian of the Deep, walking a route that goes
+//              round three sides of the room.
+//
+// The route this time is a U. The Guardian starts at (6,5), walks up the
+// left hand side to (6,2), then across the top to (16,2), then down the
+// right hand side to (16,5). The player has to cross the middle of the room
+// to reach the open side of it. It takes five hits, so this is the longest
+// fight in the game.
 //
 //   #  wall          .  floor        (space) pit
+//   ^  spikes       %  timed spikes
+//   X  exit
 //
 // Positions are x,y and count from the top left of the grid.
+//
+// The boss is written as three settings:
+//
+//   boss=x,y           where the Guardian starts
+//   bossroute=x,y>...  the waypoints it walks between, with ">" between them
+//   bosshealth=5       how many hits it takes to kill it
 //
 // A word of warning: a space is a pit, so the rows below have to line up
 // exactly. The walls at each end line the rows up for you.
 
-name=The Sunken Cistern
+name=The Vault of the Last Light
 
 // ---------------------------------------------------------------- stage 1
-// A hole in the wall on the right. The boulder sits just to the left of it.
+// Keys and doors.
 //
-// Push the boulder into the hole, then push it on into the room beyond. The
-// rubble it leaves in the hole is what lets you walk through.
+// A red key on the left, a red door in the middle, and the diamonds on the
+// far side of it. The key opens the door and is used up doing it, so there
+// is only one way through.
 //
-//   x:  01234567890123
-// row:  ##############
-//       #............#
-//       #............#
-//       #...... .....#   <- the hole
-//       #......#.....#
-//       #............#
-//       ##############
-@##############
-#............#
-#............#
-#...... .....#
-#......#.....#
-#............#
-##############
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#..............#
+#..............#
+################
 
-player=1,3
-boulders=6,3
-diamonds=10,3;12,1
+player=1,1
+checkpoints=2,1
+keys=red:4,1
+doors=red:11,1
+diamonds=13,1;13,3
 
 // ---------------------------------------------------------------- stage 2
-// The same hole, but the boulder starts on the far side of it.
+// The traps.
 //
-// The player has to get into the right hand room first, and then push the
-// boulder back the other way through the hole.
-@##############
-#............#
-#............#
-#...... .....#
-#......#.....#
-#............#
-##############
+// The row of timed spikes on row three flashes a moment before it fires. The
+// player has to watch the flash and then cross quickly.
+//
+// The snake patrols row one, at the top. The player can stay on rows two and
+// three and never meet it, but the way to the far diamond goes along the
+// top, so sooner or later they have to deal with it.
+//
+// The hammer is on the floor, so the snake can be killed.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#%%%%%.........#
+#..............#
+################
 
-player=11,3
-boulders=8,3
-diamonds=2,3;4,1
+player=1,1
+checkpoints=2,1
+hammer=3,1
+snakes=8,1:8,1>12,1
+diamonds=13,4;10,2
 
 // ---------------------------------------------------------------- stage 3
-// Two holes in a row, and two boulders.
+// The arena.
 //
-// Each boulder plugs one hole. The first one opens the middle room, where
-// the second boulder is waiting, and the second one opens the far room.
+// The Guardian walks a U-shaped route. It starts at (6,5), goes up the left
+// side to (6,2), across the top to (16,2), then down the right side to
+// (16,5). Then it turns around and comes back.
 //
-//   x:  0123456789012345678901
-// row:  ######################
-//       #......#......#......#
-//       #......#......#......#
-//       #...... ...... ......#   <- the holes
-//       #......#......#......#
-//       #......#......#......#
-//       ######################
-@######################
-#......#......#......#
-#......#......#......#
-#...... ...... ......#
-#......#......#......#
-#......#......#......#
-######################
+// The player enters at the top left, at (1,1). The Guardian starts at the
+// bottom left, so the player is above it.
+//
+// It stops at (6,5) facing up, along the left wall. The player can swing at
+// it from (6,4) or (5,5) or (7,5). Then it climbs to (6,2), where it faces
+// right, along the top. To reach that side the player has to cross the
+// middle of the room - but by then it has already gone round the corner, so
+// the player has to be quick.
+//
+// The exit is at (17,5), and it is barred until the Guardian is dead.
+//
+//   x:  0123456789012345678
+// row:  ###################
+//       #.................#
+//       #.................#
+//       #.................#
+//       #.................#
+//       #.................#
+//       ###################
+@###################
+#.................#
+#.................#
+#.................#
+#.................#
+#................X#
+###################
 
-player=1,3
-boulders=6,3;13,3
-diamonds=18,3;20,1;11,2
+player=1,1
+checkpoints=2,1
+hammer=3,1
+boss=6,5
+bossroute=6,5>6,2>16,2>16,5
+bosshealth=5
+diamonds=18,3;3,4

@@ -5,18 +5,46 @@ game, original art, original levels. Built with Java 17+ and libGDX.
 
 ## Status
 
-**Milestone 9 complete** - stages, levels and saving progress.
+**Milestone 11 complete** - three real levels, each with three stages and a
+boss at the end.
 
 Press **PLAY** on the menu and you can walk around a real level, pick the
 diamonds up off the floor, and watch the counter in the corner. The level
 select screen lists the levels found in `assets/levels/`.
 
-The fourth level, *The Vault of Locks*, introduces keys and doors. Walk over a
-key and you pick it up - it appears in the HUD so you can see what you are
-carrying. Walk into a door of the same colour and it opens, using the key up.
-A door of the wrong colour stays shut. Levers open gates, and a boulder can be
-pushed onto a lever the player cannot reach, which is the one puzzle in the
-level that has to be solved with a rock.
+The first three levels are the ones the game is actually built around. Each of
+them has three stages, and each stage teaches one thing in a room simple
+enough to learn it in.
+
+The first level, *The First Seal*, teaches the boss. Stage one is a plain
+corridor with two diamonds and a checkpoint. Stage two is an antechamber where
+the hammer lies on the floor next to a snake, so the player learns that the
+hammer is what makes a snake killable. Stage three is the arena, and the
+Guardian walks straight back and forth along one row. It takes three hits, so
+it is the gentlest of the three fights.
+
+The second level, *The Weeping Vault*, teaches the boulder as a plug. A pit is
+a hole in the floor; a boulder pushed into one fills it with rubble, and the
+rubble stays there even if the boulder is pushed on. So a boulder is a plug:
+push it into the hole, push it on into the room beyond, and the floor you
+left behind is a floor you can walk on. The arena this time has a route that
+**turns a corner**, so the player has to work out which side of the Guardian
+they are on and walk round to reach the other. Four hits.
+
+The third level, *The Vault of the Last Light*, brings the mechanics together
+rather than teaching one new thing. Stage one is keys and doors, stage two is
+timed spikes with a snake patrolling the row above them, and stage three is a
+wide arena whose route runs round **three** sides, so the player has to cross
+the middle of the room to reach the open side of the Guardian. Five hits, and
+it is the longest fight in the game.
+
+The nine levels after them each introduce one mechanic on its own, so they
+work as teaching levels. The fourth level, *The Vault of Locks*, introduces
+keys and doors. Walk over a key and you pick it up - it appears in the HUD so
+you can see what you are carrying. Walk into a door of the same colour and it
+opens, using the key up. A door of the wrong colour stays shut. Levers open
+gates, and a boulder can be pushed onto a lever the player cannot reach, which
+is the one puzzle in the level that has to be solved with a rock.
 
 The fifth level, *The Sunken Reliquary*, introduces checkpoints. A checkpoint
 is a brazier. Walk onto one and it lights up, and from then on that is where
@@ -45,9 +73,25 @@ an exit is finished by walking onto it rather than by collecting every
 diamond, which means the level author decides exactly where each room ends.
 The exit glows, so you can find it from the far side of the room.
 
+The ninth level, *The Guardian's Hall*, introduces the **Guardian of the
+Deep**. It is a big armoured thing that walks a fixed route across the room.
+While it is walking its stone plates are shut and the hammer bounces off
+them. When it stops at a waypoint it opens up - its core glows - and only
+then can you hurt it. The fight is not about swinging at the right moment, it
+is about being standing in the right place, facing the right way, when the
+Guardian stops. Its health bar sits at the top of the screen, and the exit is
+barred with stone until it is dead.
+
 Levels are now played in order. Finishing one unlocks the next, the level
 select screen shows which levels are locked and your best score in the ones
 you have played, and the game remembers all of it between sessions.
+
+The save is keyed by the **name** of the level rather than its place in the
+list, so renumbering the level files never moves a score onto the wrong
+level. The one-time cost of that change is that a save from before it is
+discarded rather than read, so a player who has already played has to start
+from the first level again.
+
 
 ## Requirements
 
@@ -155,6 +199,9 @@ the procedural fallback. Nothing else in the codebase changes.
 | `core/src/main/java/.../entities/Snake.java` | A snake, and where it is on its patrol path. |
 | `core/src/main/java/.../entities/Hammer.java` | The hammer, and how long it has left to recharge. |
 | `core/src/main/java/.../entities/SpikeTrap.java` | A timed spike, and which phase of its cycle it is in. |
+| `core/src/main/java/.../entities/Boss.java` | The Guardian: where it is on its route, and whether its plates are open. |
+| `core/src/main/java/.../level/BossSpec.java` | Where a boss starts and the waypoints it walks between. |
+| `game/src/main/java/.../ui/BossBar.java` | The boss's health bar, at the top of the screen. |
 | `core/src/main/java/.../state/DiamondCounter.java` | The two-counter diamond rule. |
 | `core/src/main/java/.../save/SaveData.java` | What the game remembers: unlocked levels and best runs. |
 | `core/src/main/java/.../model/StageGeometry.java` | Converts grid rows to world coordinates. |
@@ -378,6 +425,73 @@ Reading the save is forgiving too. A save that cannot be read is treated as a
 new game rather than a crash, and a save that cannot be written is dropped
 without stopping the game. Neither should ever stop the player playing.
 
+### The boss
+
+The first boss is the **Guardian of the Deep**. It is written in a level file
+with three settings:
+
+```
+boss=8,3
+bossroute=8,3>14,3
+bosshealth=3
+```
+
+`boss=` is where it starts. `bossroute=` is the list of waypoints it walks
+between, with `>` between them - the same way a snake's path is written. The
+route does not have to start at the boss; if it does not, the starting tile is
+put at the front for you.
+
+`bosshealth=` is how many hits it takes to kill the Guardian. It is optional
+and defaults to four. The three real levels use three, four and five, so the
+fights get harder as the game goes on without needing a second kind of boss.
+
+The Guardian **walks its route back and forth**, so the same openings come
+round again and again. Learn the rhythm and the fight stops being a scramble.
+
+The whole fight is one rule: **the Guardian is armoured while it walks.**
+
+- While it is moving, its stone plates are shut and the hammer bounces off
+  them with a clang.
+- When it arrives at a waypoint it stops and **opens up**. Its core glows,
+  and for a short window the hammer can hurt it.
+- Then it closes up again and sets off along the route.
+
+So the player cannot hurt the boss at any moment they choose. The puzzle is
+not "hit it four times", it is **"be standing in front of it, facing it, at
+the moment it stops"**. And because the open window is shorter than the
+hammer's cooldown, there is only one hit in each opening - the fight takes
+one round per hit of health, and each one starts with the Guardian walking
+back round to the waypoint you want.
+
+A route can turn corners and can be as long as you like. The three real levels
+use a straight route, an L-shaped one and a U-shaped one, and that is all the
+difference between them: the same rules, a bigger fight.
+
+
+The Guardian always **faces the way it is about to walk next**, including
+while it is standing still with its plates open. That is what tells the
+player which side to stand on: the boss opens up looking one way, and the
+player has to be on that side to swing at it. If the boss turned around when
+it stopped, the player would have to work out which side to be on every
+single time.
+
+The Guardian is **solid**. The player cannot walk through it, so it is a wall
+that moves.
+
+The exit of a boss stage is **barred with stone** while the Guardian lives,
+and it is drawn differently - darker, with bars across it - so the player can
+see that there is a way out and that it is not open yet. When the Guardian
+dies, the exit opens and the player can walk out.
+
+The boss's **health bar** sits at the top of the screen in the middle. It only
+appears when there is a boss, so the other levels are not cluttered by it, and
+it disappears once the boss is dead.
+
+The boss is part of the **checkpoint snapshot** too: its health, its position
+on its route, and how much of its open window was left are all recorded. A
+Guardian that was already half dead when the player last touched a brazier is
+still half dead after they come back from it.
+
 ### Diamonds
 
 A diamond is picked up by standing on it, and it is counted once and once
@@ -406,6 +520,12 @@ way the snake walks next, and the identity matters because a snake killed
 A timed spike is recorded by **which phase** it was in and **how many ticks**
 were left in it, so a spike that was halfway through its warning starts its
 warning again rather than suddenly being out.
+
+A **boss** is recorded by **how much health it had left**, **which waypoint of
+its route it was on**, and **how much of its open window was left**. A
+Guardian that was already half dead when the player last touched a brazier is
+still half dead after they come back from it, and the fight does not restart
+from the beginning.
 
 The snapshot is **immutable**. The live state carries on changing after the
 checkpoint was reached, so if the snapshot shared those objects it would
@@ -447,17 +567,28 @@ a level, drop a new `.txt` file into that folder.** The game finds the files
 itself, sorts them by name, and the new level appears on the level select
 screen. There is no list to edit and no code to change.
 
+The sort is by the **number** in the file name, not by the name as text, so
+`level2.txt` comes before `level10.txt`. Name your file with the number of
+the place it should go in.
+
 The levels are played in order, and finishing one unlocks the next. A level
 that comes after an unfinished one is shown greyed out and cannot be played
 until the one before it has been finished. That unlocking is remembered in the
 save file, so a new level added to the folder is locked until the player
 reaches it.
 
+The save is keyed by the **name** of the level rather than its place in the
+list. That means renumbering the level files never moves a saved score onto
+the wrong level, and it is safe to rename a level file - but it does mean
+that changing a level's `name=` does lose its score, because the save no
+longer recognises it.
+
+
 A level file has two parts: a grid of tiles, and a set of `key=value` settings.
 
 ```text
-// Ashen Gate
-name=Ashen Gate
+// The First Seal
+name=The First Seal
 
 @################
 #..............#
@@ -543,6 +674,8 @@ diamonds=6,4;8,4;11,2
 | `checkpoints=` | Where the checkpoints are |
 | `hammer=` | Where the hammer is |
 | `boss=` | Where the boss is |
+| `bossroute=` | The waypoints the boss walks between, with `>` between them |
+| `bosshealth=` | How many hits the boss takes. Defaults to 4. |
 | `exit=` | Where the exit is |
 
 The exit is usually written as an `X` in the grid, which is easier to see
@@ -555,6 +688,15 @@ it does not, the snake walks back and forth along the path.
 
 ```text
 snakes=6,3:6,3>7,3>8,3>7,3
+```
+
+The **boss's route** is written the same way, with `>` between the waypoints.
+It does not have to start at the boss's starting tile - if it does not, the
+starting tile is put at the front of the route for you.
+
+```text
+boss=8,3
+bossroute=8,3>14,3
 ```
 
 ### Colours and names
@@ -610,6 +752,27 @@ The spike and snake puzzles have to wait as well as move, because their hazards
 are on a clock. Their helpers wait for the right moment before walking, rather
 than assuming the player can go whenever it likes.
 
+The **boss** has the same problem, and the same answer.
+`core/src/test/.../level/BossLevelTest.java` plays the whole of the Guardian's
+Hall - all three stages - and fights the boss to the end, checking that the
+exit stays barred until it is dead and opens afterwards.
+`core/src/test/.../state/BossFightTest.java` covers the rules around the
+fight, and `core/src/test/.../entities/BossTest.java` covers the boss on its
+own. The boss puzzle waits for the Guardian to **open at a particular
+waypoint**, not merely to open, because the player has to be standing on the
+right tile when it does.
+
+The **three real levels** are checked by their own tests as well.
+`core/src/test/.../level/CampaignLevelsTest.java` checks that each of them
+has three stages, a boss in the last one, a checkpoint in every stage and a
+hammer in the arena, and that the bosses get harder and their routes get
+longer as the levels go on.
+`core/src/test/.../level/BossCampaignTest.java` fights all three of them, one
+hit at a time, waiting for each opening the way a player has to.
+`game/src/test/.../level/LevelOrderTest.java` checks that the level files come
+out in the order a player meets them, which is the thing that goes wrong if
+the files are sorted as plain text.
+
 **When you edit a puzzle, update the scripted moves in the same commit.** The
 scripted moves are the only proof the puzzle is still solvable.
 
@@ -632,8 +795,8 @@ survives a trip through text and that a damaged line does not break it.
 | 7 | **Done** - snakes and the hammer |
 | 8 | **Done** - spikes and traps |
 | 9 | **Done** - stages, exits, the results screen, level select and saving progress |
-| 10 | Boss |
-| 11 | Three real levels |
+| 10 | **Done** - the Guardian of the Deep: the boss, its health bar, and a barred exit |
+| 11 | **Done** - three real levels, each with three stages and a boss, and a save keyed by level name |
 | 12 | Menus, HUD and the polish pass |
 | 13 | Packaging a runnable jar |
 

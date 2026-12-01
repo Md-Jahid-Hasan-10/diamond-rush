@@ -2,7 +2,9 @@ package com.diamondrush.core.save;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What the game remembers between sessions.
@@ -10,10 +12,16 @@ import java.util.Map;
  * <p>Three things are worth keeping:
  *
  * <ul>
- *   <li>How many levels are unlocked.</li>
+ *   <li>Which levels are unlocked.</li>
  *   <li>The best number of diamonds found in each level.</li>
  *   <li>The fastest time in each level.</li>
  * </ul>
+ *
+ * <p>Everything is keyed by the level's **name**, not by its position in the
+ * list. A level's name is written by hand in its level file, so it stays the
+ * same however the level files are renumbered or reordered. Keying by
+ * position would quietly move every saved score onto a different level the
+ * first time a level file was renamed.
  *
  * <p>The save is a plain list of records, one per level, so adding a new
  * level does not need a new field. A level that has never been played simply
@@ -25,11 +33,25 @@ import java.util.Map;
  */
 public final class SaveData {
 
-    /** The number of levels unlocked. The first level is always unlocked. */
-    private int unlockedLevels = 1;
+    /**
+     * The levels the player has been allowed to play, by name.
+     *
+     * <p>The first level is always unlocked, so the set starts with the
+     * name of the first level in the catalogue. That name is set by
+     * {@link #unlockFirstLevel(String)}.
+     */
+    private final Set<String> unlockedLevels = new LinkedHashSet<>();
 
-    /** The best diamond count and time for each level, by level number. */
-    private final Map<Integer, LevelRecord> records = new LinkedHashMap<>();
+    /** The best diamond count and time for each level, by level name. */
+    private final Map<String, LevelRecord> records = new LinkedHashMap<>();
+
+    /**
+     * The name of the level that is always unlocked.
+     *
+     * <p>Set when the game starts and the levels are known. Until then the
+     * set of unlocked levels is empty, so nothing is playable.
+     */
+    private String firstLevelName;
 
     /**
      * What is remembered about one level.
@@ -62,36 +84,60 @@ public final class SaveData {
     public SaveData() {
     }
 
-    /** How many levels are unlocked. */
-    public int unlockedLevels() {
-        return unlockedLevels;
+    /** The names of the levels that are unlocked. */
+    public Set<String> unlockedLevels() {
+        return Collections.unmodifiableSet(unlockedLevels);
     }
 
     /**
-     * Unlocks a number of levels.
+     * Tells the save which level is the first one.
      *
-     * <p>The number never goes down. A player who replays a level should not
-     * lose access to the ones they have already earned.
+     * <p>The first level is always unlocked, so it is the one the player
+     * starts at. It is unlocked every time the save is loaded, because the
+     * player must always be able to play the first level.
      *
-     * @param count how many levels should be unlocked
+     * @param name the name of the first level in the catalogue
      */
-    public void unlock(int count) {
-        this.unlockedLevels = Math.max(this.unlockedLevels, Math.max(1, count));
+    public void unlockFirstLevel(String name) {
+        if (name == null || name.isEmpty()) {
+            return;
+        }
+        this.firstLevelName = name;
+        this.unlockedLevels.add(name);
     }
 
-    /** True if the level at an index can be played. */
-    public boolean isUnlocked(int levelIndex) {
-        return levelIndex < unlockedLevels;
+    /** The name of the first level, or null if it has not been set yet. */
+    public String firstLevelName() {
+        return firstLevelName;
+    }
+
+    /**
+     * Unlocks a level.
+     *
+     * <p>A level never gets locked again. A player who replays a level should
+     * not lose access to the ones they have already earned.
+     *
+     * @param name the name of the level to unlock
+     */
+    public void unlock(String name) {
+        if (name != null && !name.isEmpty()) {
+            unlockedLevels.add(name);
+        }
+    }
+
+    /** True if the level with this name can be played. */
+    public boolean isUnlocked(String levelName) {
+        return levelName != null && unlockedLevels.contains(levelName);
     }
 
     /** What is remembered about a level, or null if it has never been played. */
-    public LevelRecord record(int levelIndex) {
-        return records.get(levelIndex);
+    public LevelRecord record(String levelName) {
+        return records.get(levelName);
     }
 
     /** The most diamonds found in a level, or zero if it has never been played. */
-    public int bestDiamonds(int levelIndex) {
-        LevelRecord record = records.get(levelIndex);
+    public int bestDiamonds(String levelName) {
+        LevelRecord record = records.get(levelName);
         return record == null ? 0 : record.diamonds();
     }
 
@@ -100,13 +146,13 @@ public final class SaveData {
      *
      * @return the time, or -1 if the level has never been played
      */
-    public int bestTicks(int levelIndex) {
-        LevelRecord record = records.get(levelIndex);
+    public int bestTicks(String levelName) {
+        LevelRecord record = records.get(levelName);
         return record == null ? -1 : record.ticks();
     }
 
     /** The records for every level that has been played. */
-    public Map<Integer, LevelRecord> records() {
+    public Map<String, LevelRecord> records() {
         return Collections.unmodifiableMap(records);
     }
 
@@ -114,18 +160,16 @@ public final class SaveData {
      * Records the result of playing a level.
      *
      * <p>Only the better of the two numbers is kept. A worse run does not
-     * replace a better one, and a level that was never finished does not
-     * unlock the next one.
+     * replace a better one.
      *
-     * @param levelIndex the level that was played
+     * @param levelName the name of the level that was played
      * @param diamonds how many diamonds were found
      * @param totalDiamonds how many diamonds the level had
      * @param ticks how long the level took, in ticks
-     * @param completed true if the level was finished
      */
-    public void record(int levelIndex, int diamonds, int totalDiamonds,
-                       int ticks, boolean completed) {
-        LevelRecord existing = records.get(levelIndex);
+    public void record(String levelName, int diamonds, int totalDiamonds,
+                       int ticks) {
+        LevelRecord existing = records.get(levelName);
 
         int bestDiamonds = existing == null ? 0 : existing.diamonds();
         int bestTicks = existing == null ? ticks : existing.ticks();
@@ -137,29 +181,31 @@ public final class SaveData {
             bestTicks = ticks;
         }
 
-        records.put(levelIndex, new LevelRecord(bestDiamonds, bestTicks));
-
-        if (completed) {
-            unlock(levelIndex + 2);
-        }
+        records.put(levelName, new LevelRecord(bestDiamonds, bestTicks));
     }
 
     /**
      * Writes the save as plain text.
      *
-     * <p>The format is one {@code key=value} line for the unlocked count, and
+     * <p>The format is one {@code unlocked=} line per unlocked level, and
      * one line per level that has been played:
      *
      * <pre>
-     * unlocked=3
-     * level=0,5,1200
-     * level=1,3,980
+     * unlocked=Ashen Gate
+     * unlocked=The Hollow Vault
+     * level=Ashen Gate,5,1200
+     * level=The Hollow Vault,3,980
      * </pre>
+     *
+     * <p>Every level is named, not numbered. A level file can be renamed or
+     * renumbered without the save losing track of it.
      */
     public String toText() {
         StringBuilder text = new StringBuilder();
-        text.append("unlocked=").append(unlockedLevels).append('\n');
-        for (Map.Entry<Integer, LevelRecord> entry : records.entrySet()) {
+        for (String name : unlockedLevels) {
+            text.append("unlocked=").append(name).append('\n');
+        }
+        for (Map.Entry<String, LevelRecord> entry : records.entrySet()) {
             LevelRecord record = entry.getValue();
             text.append("level=").append(entry.getKey())
                     .append(',').append(record.diamonds())
@@ -175,6 +221,11 @@ public final class SaveData {
      * <p>A line that does not make sense is skipped rather than being an
      * error. A save file that has been edited by hand, or written by an
      * older version of the game, should not stop the game from starting.
+     *
+     * <p>Saves from older versions of the game listed levels by number
+     * rather than by name. Those lines are skipped, because a number no
+     * longer says which level it meant. The player's progress in them is
+     * lost, but the game still starts and the first level is still playable.
      *
      * @param text the text to read
      * @return the save that the text describes
@@ -200,25 +251,38 @@ public final class SaveData {
             String value = line.substring(separator + 1).trim();
 
             if (key.equals("unlocked")) {
-                try {
-                    save.unlockedLevels = Math.max(1, Integer.parseInt(value));
-                } catch (NumberFormatException e) {
-                    // A damaged line is skipped, and the save keeps its
-                    // default of one unlocked level.
+                // An old save wrote a count here rather than a level name.
+                // A number is not a level, so it is ignored.
+                if (!value.isEmpty() && !isNumber(value)) {
+                    save.unlockedLevels.add(value);
                 }
                 continue;
             }
 
             if (key.equals("level")) {
-                String[] parts = value.split(",");
-                if (parts.length < 3) {
+                // The level name may itself contain a comma, so only the
+                // last two fields are split off as numbers.
+                int lastComma = value.lastIndexOf(',');
+                if (lastComma < 0) {
                     continue;
                 }
+                int secondLastComma = value.lastIndexOf(',', lastComma - 1);
+                if (secondLastComma < 0) {
+                    continue;
+                }
+                String name = value.substring(0, secondLastComma).trim();
                 try {
-                    int index = Integer.parseInt(parts[0].trim());
-                    int diamonds = Integer.parseInt(parts[1].trim());
-                    int ticks = Integer.parseInt(parts[2].trim());
-                    save.records.put(index, new LevelRecord(diamonds, ticks));
+                    int diamonds = Integer.parseInt(
+                            value.substring(secondLastComma + 1, lastComma).trim());
+                    int ticks = Integer.parseInt(value.substring(lastComma + 1).trim());
+                    if (name.isEmpty() || isNumber(name)) {
+                        // An old save listed levels by number rather than by
+                        // name. A number is not a level, so the record is
+                        // dropped rather than being attached to the wrong
+                        // level.
+                        continue;
+                    }
+                    save.records.put(name, new LevelRecord(diamonds, ticks));
                 } catch (NumberFormatException e) {
                     // Skip the damaged record.
                 }
@@ -226,5 +290,25 @@ public final class SaveData {
         }
 
         return save;
+    }
+
+    /**
+     * True if the text is just a number.
+     *
+     * <p>Used to tell an old save line from a new one. The old format
+     * counted levels and numbered them; the new one names them. A line
+     * holding nothing but digits is from the old format.
+     */
+    private static boolean isNumber(String text) {
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < trimmed.length(); i++) {
+            if (!Character.isDigit(trimmed.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 }
