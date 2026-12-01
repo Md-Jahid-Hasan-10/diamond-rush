@@ -1,16 +1,16 @@
 package com.diamondrush.game.save;
 
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.files.FileHandle;
 import com.diamondrush.core.save.SaveData;
 
 /**
  * Reads and writes the save file.
  *
- * <p>The save lives in the game's own folder on the machine, which is where
- * libGDX's {@code Gdx.files.local} puts it. That is the right place for it:
- * the game can find it without being told where to look, and it is not part
- * of the installed game files.
+ * <p>The save lives in the game's own folder in the operating system's
+ * per-user application data area. That is the right place for it: the game
+ * can find it without being told where to look, it is not part of the
+ * installed game files, and it is still there when the player moves the
+ * game itself somewhere else.
  *
  * <p>Reading and writing are both forgiving. A save that cannot be read is
  * treated as a new game rather than as a crash, and a save that cannot be
@@ -32,7 +32,7 @@ public final class SaveStore {
 
     /** A store that keeps the save in the usual place. */
     public SaveStore() {
-        this(Gdx.files.local(FILE_NAME));
+        this(SaveLocation.file(FILE_NAME));
     }
 
     /**
@@ -65,6 +65,10 @@ public final class SaveStore {
             return;
         }
         try {
+            FileHandle parent = file.parent();
+            if (parent != null && !parent.exists()) {
+                parent.mkdirs();
+            }
             FileHandle temporary = file.sibling(file.name() + ".tmp");
             temporary.writeString(data.toText(), false, "UTF-8");
             temporary.moveTo(file);

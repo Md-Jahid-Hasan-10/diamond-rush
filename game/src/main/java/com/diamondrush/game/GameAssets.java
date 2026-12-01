@@ -17,10 +17,12 @@ import com.badlogic.gdx.files.FileHandle;
  *
  * <ol>
  *   <li>the working directory, which is how the game is run from source;</li>
- *   <li>the {@code assets} folder next to the jar, which is how a built
- *       game is run;</li>
- *   <li>the folder the jar itself is in, for a build that was unpacked
- *       without keeping the {@code assets} folder name.</li>
+ *   <li>the {@code assets} folder beside the working directory;</li>
+ *   <li>the folder the game's code is in, and the {@code assets} folder
+ *       beside it - which is how a built game is run, because the code sits
+ *       in {@code lib/} and the assets sit next to {@code lib/};</li>
+ *   <li>the {@code assets} folder inside the code's own folder, for a build
+ *       that keeps everything together.</li>
  * </ol>
  *
  * <p>The first place that actually holds the folder wins. If none of them
@@ -45,23 +47,50 @@ public final class GameAssets {
      */
     public static FileHandle root() {
         FileHandle working = Gdx.files.internal(".");
+        return rootFrom(working, jarFolder());
+    }
+
+    /**
+     * Looks for the assets, given the two places worth looking.
+     *
+     * <p>Split out from {@link #root()} so that the search can be tested
+     * against a layout the test builds itself, rather than against
+     * whichever folder the tests happen to run in.
+     *
+     * @param working the working directory
+     * @param jar the folder the game's code is in, or null if it is unknown
+     * @return the folder holding the assets
+     */
+    static FileHandle rootFrom(FileHandle working, FileHandle jar) {
         if (hasLevels(working)) {
             return working;
         }
 
-        FileHandle beside = Gdx.files.internal("assets");
+        FileHandle beside = working.child("assets");
         if (hasLevels(beside)) {
             return beside;
         }
 
-        // The jar might be somewhere else entirely, such as when the game
+        // The code might be somewhere else entirely, such as when the game
         // is started from a desktop shortcut.
-        FileHandle jar = jarFolder();
         if (jar != null) {
             if (hasLevels(jar)) {
                 return jar;
             }
-            FileHandle jarAssets = Gdx.files.internal(jar.path() + "/assets");
+            // A built game keeps its assets beside its lib folder, and the
+            // jar lives inside the lib folder, so the assets are one level
+            // further up.
+            FileHandle parent = jar.parent();
+            if (parent != null) {
+                if (hasLevels(parent)) {
+                    return parent;
+                }
+                FileHandle parentAssets = parent.child("assets");
+                if (hasLevels(parentAssets)) {
+                    return parentAssets;
+                }
+            }
+            FileHandle jarAssets = jar.child("assets");
             if (hasLevels(jarAssets)) {
                 return jarAssets;
             }
