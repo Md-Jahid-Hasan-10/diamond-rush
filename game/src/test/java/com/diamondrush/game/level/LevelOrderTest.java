@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -93,5 +94,20 @@ class LevelOrderTest {
 
         assertTrue(catalogue.problems().isEmpty(),
                 "Some level files could not be read: " + catalogue.problems());
+    }
+
+    @Test
+    void everyLevelHasARealName() {
+        // A level with no `name=` line is called "Unnamed", which shows up
+        // on the level select screen as a row of blank buttons.
+        LevelCatalogue catalogue = new LevelCatalogue(LEVELS.getPath());
+
+        for (Level level : catalogue.levels()) {
+            assertFalse(level.name().isBlank(),
+                    "Every level should have a name");
+            assertFalse(level.name().equals("Unnamed"),
+                    "The level '" + level.name() + "' has no name of its own. "
+                            + "It needs a 'name=' line.");
+        }
     }
 }

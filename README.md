@@ -102,6 +102,9 @@ You do **not** need Gradle installed system-wide - always use `./gradlew`.
 
 ## Running the game
 
+> **New here?** [HOWTO.md](HOWTO.md) is the guide for players - how to run the
+> game, what every mechanic does, and where your save file lives.
+
 ```bash
 ./gradlew :game:run
 ```
@@ -116,6 +119,30 @@ playing.
 | Arrow keys or WASD | Move one tile |
 | Space | Swing the hammer |
 | Esc or P | Pause / back to the menu |
+
+### Making a game you can hand to someone
+
+```bash
+./gradlew :game:distZip
+```
+
+The result is `game/build/distributions/diamond-rush-0.0.1.zip`. Unzip it and
+send it. It has no dependencies beyond the Java already on the machine, and it
+runs on Linux, Windows and macOS from the same zip.
+
+The zip has three folders and all three matter:
+
+```
+diamond-rush-0.0.1/
+├── assets/     <- the levels and the fonts. Do not move these.
+├── bin/        <- the start scripts
+└── lib/        <- the code
+```
+
+Keep the folders together. The game looks for its level files and fonts in the
+`assets` folder beside the `lib` folder that holds its code, so moving `lib/`
+away from `assets/` stops it finding them. It does not matter which folder
+you run it *from*.
 
 ## Building
 
@@ -188,7 +215,9 @@ the procedural fallback. Nothing else in the codebase changes.
 | `game/src/main/java/.../screen/` | One class per screen (menu, game, pause, results). |
 | `game/src/main/java/.../ui/Hud.java` | The diamond counter, the key inventory and the stage name. |
 | `game/src/main/java/.../level/LevelCatalogue.java` | Finds and loads the level files. |
+| `game/src/main/java/.../GameAssets.java` | Works out where the level files and fonts are. |
 | `game/src/main/java/.../save/SaveStore.java` | Reads and writes the save file. |
+| `game/src/main/java/.../save/SaveLocation.java` | Works out where the save file lives. |
 | `core/src/main/java/.../level/LevelLoader.java` | Reads a level file into a `Level`. |
 | `core/src/main/java/.../level/LevelFormat.java` | The vocabulary: tile characters and setting names. |
 | `core/src/main/java/.../state/StageState.java` | Everything that changes while a stage is played. |
@@ -416,10 +445,14 @@ found, how long it took and how many times the player died. It also says
 whether the run was the player's best.
 
 **The save file** remembers which levels are unlocked and the best run in
-each one. It lives in the game's own folder on the machine, which is where
-libGDX puts it, and it is written to a temporary name first and then moved
-into place - so a game that is killed halfway through writing the save still
-has the old one rather than a half-written one.
+each one. It lives in the game's own folder in the operating system's per-user
+application data area - `~/.local/share/diamond-rush` on Linux,
+`%APPDATA%\diamond-rush` on Windows, and
+`~/Library/Application Support/diamond-rush` on macOS - so it stays put even
+if the player moves the game itself somewhere else. It is written to a
+temporary name first and then moved into place - so a game that is killed
+halfway through writing the save still has the old one rather than a
+half-written one.
 
 Reading the save is forgiving too. A save that cannot be read is treated as a
 new game rather than a crash, and a save that cannot be written is dropped
@@ -781,6 +814,17 @@ The rules that hold a level together have their own tests as well.
 stage at the right moment and that the diamonds add up across the whole
 level, and `core/src/test/.../SaveDataTest.java` checks that the save
 survives a trip through text and that a damaged line does not break it.
+
+The **built game** is checked too, so a packaging mistake cannot slip
+through. `game/src/test/.../GameAssetsTest.java` checks that the game can
+find its levels and fonts from the folder it is run from,
+`game/src/test/.../BuiltGameTest.java` opens the finished zip and checks that
+it really does contain every level, both fonts and both start scripts, and
+`game/src/test/.../UnpackedGameTest.java` unpacks that same zip into the
+layout a player gets and checks the game finds its files in it, from the
+`lib` folder and with the working directory set somewhere else entirely.
+`game/src/test/.../SaveLocationTest.java` pins down where the save file
+lives, so the guide cannot start telling players the wrong place.
 
 ## Roadmap
 
