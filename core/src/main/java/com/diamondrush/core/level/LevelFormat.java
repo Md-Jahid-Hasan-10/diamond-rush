@@ -54,10 +54,8 @@ public final class LevelFormat {
     public static final String KEY_CHECKPOINTS = "checkpoints";
     public static final String KEY_HAMMER = "hammer";
     public static final String KEY_BOSS = "boss";
+    public static final String KEY_BOSS_ROUTE = "bossroute";
     public static final String KEY_EXIT = "exit";
-    public static final String KEY_TIMED = "timed";
-    public static final String KEY_DAMAGE = "damage";
-    public static final String KEY_BLOCKS = "blocks";
 
     /**
      * The marker that starts a comment.

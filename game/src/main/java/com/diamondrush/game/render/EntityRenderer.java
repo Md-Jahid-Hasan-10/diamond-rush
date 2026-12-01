@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Interpolation;
 import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Boss;
 import com.diamondrush.core.entities.Snake;
 import com.diamondrush.core.model.Direction;
 import com.diamondrush.core.model.Pos;
@@ -196,6 +197,73 @@ public final class EntityRenderer {
                 x + offsetX, y + offsetY, width, height);
 
         batch.setColor(1f, 1f, 1f, 1f);
+    }
+
+    // ---------------------------------------------------------------------
+    // The boss
+    // ---------------------------------------------------------------------
+
+    /**
+     * Draws the boss.
+     *
+     * <p>The boss is bigger than a tile, so it is drawn overlapping its
+     * neighbours. That is deliberate: it makes the boss look like it is
+     * crowding the room, and it makes the tile it is standing on obvious.
+     *
+     * <p>The boss slides along its route with the same interpolation the
+     * player and the snakes use, so it never jumps from one tile to the
+     * next.
+     *
+     * <p>While the boss is closed it is drawn in its cold stone colours.
+     * While it is open the core glows, and the glow pulses as the window
+     * closes, so the player can see how long they have left.
+     */
+    public void drawBoss(SpriteBatch batch, Boss boss, StageGeometry geometry,
+                         float alpha) {
+        if (boss == null || boss.isDefeated()) {
+            return;
+        }
+
+        Pos previous = boss.previousPosition();
+        Pos current = boss.position();
+
+        float tileX = Interpolation.linear.apply(previous.x(), current.x(), alpha);
+        float tileY = Interpolation.linear.apply(previous.y(), current.y(), alpha);
+
+        float x = geometry.worldX((int) Math.round(tileX));
+        float y = geometry.worldY(tileY);
+
+        // The boss overhangs its tile, so it reads as something too big for
+        // the room.
+        float size = tileSize * 1.45f;
+        float offset = (tileSize - size) * 0.5f;
+
+        // A shadow, like the boulder has.
+        Color shadow = Palette.toColor(Palette.shade(Palette.PIT, 1.6f));
+        batch.setColor(shadow.r, shadow.g, shadow.b, 0.45f);
+        batch.draw(assets.solid(0xFFFFFFFF),
+                x + offset + tileSize * 0.22f, y + offset + tileSize * 0.06f,
+                size * 0.72f, size * 0.16f);
+        batch.setColor(1f, 1f, 1f, 1f);
+
+        boolean open = boss.isVulnerable();
+
+        if (open) {
+            // A glow in the core's colour, brightening as the window closes.
+            // The player gets a warning that the window is nearly over.
+            float closing = boss.vulnerableProgress();
+            Color glow = Palette.toColor(Palette.BOSS_CORE);
+            float alphaGlow = 0.25f + closing * 0.35f;
+            batch.setColor(glow.r, glow.g, glow.b, alphaGlow);
+            float glowSize = size * (1.05f + closing * 0.15f);
+            batch.draw(assets.solid(0xFFFFFFFF),
+                    x + (tileSize - glowSize) * 0.5f, y + (tileSize - glowSize) * 0.5f,
+                    glowSize, glowSize);
+            batch.setColor(1f, 1f, 1f, 1f);
+        }
+
+        batch.draw(open ? assets.bossOpen() : assets.boss(),
+                x + offset, y + offset, size, size);
     }
 
     // ---------------------------------------------------------------------

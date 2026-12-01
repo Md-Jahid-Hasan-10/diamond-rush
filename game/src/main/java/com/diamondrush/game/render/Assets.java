@@ -139,6 +139,21 @@ public final class Assets implements Disposable {
         return art("exit", this::paintExit);
     }
 
+    /** The exit while it is shut, behind a boss that is still alive. */
+    public Texture exitSealed() {
+        return art("exit_sealed", this::paintExitSealed);
+    }
+
+    /** The boss with its stone plates shut. */
+    public Texture boss() {
+        return art("boss", this::paintBoss);
+    }
+
+    /** The boss with its plates open and its core showing. */
+    public Texture bossOpen() {
+        return art("boss_open", this::paintBossOpen);
+    }
+
     /**
      * A 1x1 white texture. Cheap to use as the base of a {@link
      * com.badlogic.gdx.graphics.g2d.NinePatch} panel or button, which is how
@@ -243,6 +258,9 @@ public final class Assets implements Disposable {
         public final Painter paintSpikeWarning;
         public final Painter paintTorch;
         public final Painter paintExit;
+        public final Painter paintExitSealed;
+        public final Painter paintBoss;
+        public final Painter paintBossOpen;
 
         private Painters(Assets assets) {
             paintStoneWall = assets::paintStoneWall;
@@ -265,6 +283,9 @@ public final class Assets implements Disposable {
             paintSpikeWarning = assets::paintSpikeWarning;
             paintTorch = assets::paintTorch;
             paintExit = assets::paintExit;
+            paintExitSealed = assets::paintExitSealed;
+            paintBoss = assets::paintBoss;
+            paintBossOpen = assets::paintBossOpen;
         }
     }
 
@@ -704,6 +725,121 @@ public final class Assets implements Disposable {
 
     private static int s() {
         return TEXTURE_SIZE;
+    }
+
+    /**
+     * Paints the exit while it is shut.
+     *
+     * <p>The doorway is still there, but it is dark and there are bars across
+     * it. The player can see where the way out is, and can see that it is
+     * not open yet.
+     */
+    private void paintExitSealed(Pixmap p) {
+        int s = TEXTURE_SIZE;
+        // The doorway itself, but dark.
+        p.setColor(Palette.shade(Palette.ACCENT, 0.35f));
+        p.fillRectangle(s / 2 - 14, 4, 28, s - 4);
+        p.setColor(Palette.shade(Palette.ACCENT, 0.55f));
+        p.fillRectangle(s / 2 - 9, 10, 18, s - 10);
+        p.setColor(Palette.shade(Palette.ACCENT, 0.3f));
+        p.fillRectangle(s / 2 - 5, 18, 10, s - 18);
+
+        // Bars across it. The boss is still alive, so the way out is barred.
+        p.setColor(Palette.STONE_LIGHT);
+        for (int x = s / 2 - 12; x <= s / 2 + 12; x += 8) {
+            p.fillRectangle(x, 4, 3, s - 4);
+        }
+        // A dark band across the middle of the bars, so they read as a
+        // barrier rather than as part of the doorway.
+        p.setColor(Palette.shade(Palette.STONE_DARK, 0.8f));
+        p.fillRectangle(s / 2 - 14, s / 2 - 3, 28, 6);
+    }
+
+    /**
+     * Paints the Guardian with its stone plates shut.
+     *
+     * <p>The boss is drawn as a heavy blocky shape with a vertical seam down
+     * the middle. The seam is the plates: closed, it is a dark crack. That
+     * crack is what tells the player where the core will appear, so they
+     * know which side of the boss to stand on.
+     */
+    private void paintBoss(Pixmap p) {
+        int s = TEXTURE_SIZE;
+        p.setColor(0);
+        p.fill();
+
+        int cx = s / 2;
+        int cy = s / 2;
+        int r = s / 2 - 2;
+
+        // The body: a wide, flat-topped arch, like a slab of rock. It is
+        // wider than it is tall so it reads as something squat and heavy.
+        for (int y = -r; y <= r; y++) {
+            int halfWidth;
+            if (y > r * 0.35f) {
+                // The top is flat, with slightly rounded shoulders.
+                halfWidth = r;
+            } else {
+                double t = (y - r * 0.35f) / (r * 1.35f);
+                halfWidth = (int) (r * (0.78 + 0.22 * Math.cos(t * Math.PI / 2)));
+            }
+            if (halfWidth <= 0) {
+                continue;
+            }
+            p.setColor(Palette.blend(Palette.BOSS_LIGHT, Palette.BOSS_DARK,
+                    (y + r) / (2f * r)));
+            p.drawLine(cx - halfWidth, y + cy, cx + halfWidth, y + cy);
+        }
+
+        // A bright rim along the top-left edge: the fake light source, and
+        // the thing that makes the boss look like solid stone rather than a
+        // flat silhouette.
+        p.setColor(Palette.shade(Palette.BOSS_LIGHT, 1.25f));
+        for (int i = 0; i < 30; i++) {
+            int x = cx - r + i;
+            p.drawPixel(x, cy + r - 2);
+        }
+        p.drawLine(cx - r, cy - (int) (r * 0.2f), cx - r, cy + r);
+
+        // The seam between the plates. It is dark, because it is a gap in
+        // the stone.
+        p.setColor(Palette.BOSS_DARK);
+        p.drawLine(cx, cy - r + 4, cx, cy + r - 2);
+
+        // Two dark eye slits, so the boss has a front. The player has to
+        // work out which way it is facing, because that is where they have
+        // to stand.
+        p.setColor(0xFF171320);
+        p.fillRectangle(cx - 13, cy + 8, 8, 4);
+        p.fillRectangle(cx + 5, cy + 8, 8, 4);
+    }
+
+    /**
+     * Paints the Guardian with its plates open.
+     *
+     * <p>The same shape, but the seam has widened into a glowing gap with
+     * the core showing through. The core is the brightest thing in the
+     * game, so the player cannot miss the moment it opens.
+     */
+    private void paintBossOpen(Pixmap p) {
+        paintBoss(p);
+
+        int s = TEXTURE_SIZE;
+        int cx = s / 2;
+        int cy = s / 2;
+        int r = s / 2 - 2;
+
+        // The gap between the plates, glowing from within.
+        p.setColor(Palette.BOSS_CORE);
+        p.fillRectangle(cx - 7, cy - r + 8, 14, (r - 6) * 2);
+        p.setColor(Palette.BOSS_CORE_LIGHT);
+        p.fillRectangle(cx - 4, cy - r + 12, 8, (r - 8) * 2);
+
+        // The plates are thrown back a little, so the opening reads as a
+        // change rather than just a brighter seam.
+        p.setColor(Palette.shade(Palette.BOSS_DARK, 0.8f));
+        p.drawLine(cx - 8, cy - r + 6, cx - 8, cy + r - 2);
+        p.drawLine(cx + 8, cy - r + 6, cx + 8, cy + r - 2);
     }
 
     /**

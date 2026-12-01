@@ -225,4 +225,56 @@ class ProceduralArtTest {
         exit.dispose();
         floor.dispose();
     }
+
+    @Test
+    void aSealedExitLooksDifferentFromAnOpenOne() {
+        Pixmap open = painted(Assets.painters().paintExit);
+        Pixmap sealed = painted(Assets.painters().paintExitSealed);
+
+        // The sealed exit has bars across it, so the middle of the doorway
+        // is darker than it is when the way is clear.
+        assertNotEquals(open.getPixel(32, 32), sealed.getPixel(32, 32),
+                "A barred exit should not look the same as an open one");
+
+        open.dispose();
+        sealed.dispose();
+    }
+
+    @Test
+    void theGuardianIsPaintedAndNotTransparent() {
+        Pixmap boss = painted(Assets.painters().paintBoss);
+
+        // The middle of the boss is solid stone. The corners are empty,
+        // because the boss is a shape and not a square.
+        assertEquals(0xFF, boss.getPixel(32, 32) >>> 24,
+                "The middle of the Guardian should be opaque");
+        assertEquals(0, boss.getPixel(0, 0) >>> 24,
+                "The corner of the Guardian texture should be transparent");
+
+        boss.dispose();
+    }
+
+    @Test
+    void anOpenGuardianShowsItsGlowingCore() {
+        Pixmap closed = painted(Assets.painters().paintBoss);
+        Pixmap open = painted(Assets.painters().paintBossOpen);
+
+        // The core sits in the seam down the middle of the boss. When the
+        // Guardian opens, that seam glows, so the middle of the texture
+        // changes colour.
+        assertNotEquals(closed.getPixel(32, 32), open.getPixel(32, 32),
+                "An open Guardian should look different from a closed one");
+
+        // The core is the brightest thing on the boss, so it should be
+        // brighter than the plates either side of it.
+        int core = open.getPixel(32, 32);
+        int plate = open.getPixel(12, 32);
+        int coreBrightness = (core >> 16 & 0xFF) + (core >> 8 & 0xFF) + (core & 0xFF);
+        int plateBrightness = (plate >> 16 & 0xFF) + (plate >> 8 & 0xFF) + (plate & 0xFF);
+        assertTrue(coreBrightness > plateBrightness,
+                "The core should glow brighter than the stone around it");
+
+        closed.dispose();
+        open.dispose();
+    }
 }

@@ -1,0 +1,135 @@
+// The Guardian's Hall
+//
+// The ninth level is the first one with a boss.
+//
+// The boss is the Guardian of the Deep: a big armoured thing that walks a
+// fixed route across the room. While it is walking its stone plates are
+// shut, and the hammer bounces off them.
+//
+// When it stops at a waypoint it opens up. Its core glows for a moment, and
+// only then can the hammer hurt it. So the fight is not about swinging at
+// the right time - it is about being standing in the right place, facing the
+// right way, when the Guardian stops.
+//
+// The route is walked back and forth, so the openings come at regular
+// intervals. Learn the rhythm and the fight becomes a matter of being in
+// position.
+//
+//   #  wall          .  floor        (space) pit
+//   X  exit
+//
+// Positions are x,y and count from the top left of the grid.
+//
+// The boss is written as two settings:
+//
+//   boss=x,y           where the Guardian starts
+//   bossroute=x,y>...  the waypoints it walks between, with ">" between them
+//
+// The route does not have to start at the boss. If it does not, the starting
+// tile is put at the front of the route for you.
+//
+// A word of warning: a space is a pit, so the rows below have to line up
+// exactly. The walls at each end line the rows up for you.
+
+name=The Guardian's Hall
+
+// ---------------------------------------------------------------- stage 1
+// The way in.
+//
+// A plain corridor, so the player can see the room before they have to
+// fight anything. The brazier is right at the start.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=2,1
+diamonds=7,2;12,3
+
+// ---------------------------------------------------------------- stage 2
+// The antechamber.
+//
+// The hammer lies here, and so does a snake. The hammer is the only thing
+// that can kill a snake, so the room is a lesson before the real test.
+//
+// The snake patrols along row four. The player can go round it along row
+// one, but the hammer is on the way to the far diamond, so sooner or later
+// they have to deal with it.
+//
+// The brazier is at the entrance, so a death in the arena costs the walk
+// back through the door rather than the whole level.
+//
+//   x:  0123456789012345
+// row:  ################
+//       #..............#
+//       #..............#
+//       #..............#
+//       #..............#
+//       ################
+@################
+#..............#
+#..............#
+#..............#
+#..............#
+################
+
+player=1,1
+checkpoints=2,1
+hammer=5,2
+snakes=6,4:6,4>10,4
+diamonds=13,2;3,4
+
+// ---------------------------------------------------------------- stage 3
+// The arena.
+//
+// The Guardian walks along row three, between (8,3) and (14,3). It stops at
+// each end and opens up.
+//
+// The hammer is on the floor at the entrance. It has to be picked up before
+// the fight, because the Guardian is armoured and the hammer is the only
+// thing that can hurt it.
+//
+// The player enters at the left, so they start on the Guardian's left side.
+// The Guardian always looks the way it is about to walk next, so when it
+// stops at (8,3) it is facing right - towards the player. The player can
+// stand at (7,3) and swing.
+//
+// When the Guardian reaches the far end at (14,3) it turns around, so it is
+// facing left. The player has to walk past it to get to the other side, and
+// that is the moment the fight gets interesting.
+//
+// The exit is at (15,2), and it is barred until the Guardian is dead. The
+// player can see the way out from the start of the fight, which is the
+// point: they can see what they are working towards.
+//
+//   x:  012345678901234567
+// row:  ##################
+//       #................#
+//       #..............X.#   <- the exit, barred until the Guardian dies
+//       #................#   <- the Guardian walks along row three
+//       #................#
+//       ##################
+@##################
+#................#
+#..............X.#
+#................#
+#................#
+##################
+
+player=1,1
+checkpoints=2,1
+hammer=3,1
+boss=8,3
+bossroute=8,3>14,3
+diamonds=16,4;3,3

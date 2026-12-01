@@ -1,6 +1,7 @@
 package com.diamondrush.core.state;
 
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Boss;
 import com.diamondrush.core.entities.Snake;
 import com.diamondrush.core.entities.SpikeTrap;
 import com.diamondrush.core.model.Grid;
@@ -94,6 +95,21 @@ public final class CheckpointSnapshot {
 
     private final boolean bossDefeated;
 
+    /**
+     * Where the boss was, how far along its route it was, how much health it
+     * had, and how much of its open window was left.
+     *
+     * <p>The route index matters as much as the position: it says where in
+     * its patrol the boss was, and so where it walks next. The health
+     * matters because a boss that was half dead when the checkpoint was
+     * reached has to be half dead when the player comes back, rather than
+     * being healed to full.
+     */
+    private final Pos bossPosition;
+    private final int bossRouteIndex;
+    private final int bossHealth;
+    private final int bossVulnerableTicksRemaining;
+
     /** The diamond counters, so the two-counter rule survives a death. */
     private final int bankedDiamonds;
     private final int diamondsSinceCheckpoint;
@@ -131,6 +147,18 @@ public final class CheckpointSnapshot {
         this.hasHammer = state.hasHammer();
         this.hammerOnFloor = state.hammerOnFloor();
         this.bossDefeated = state.bossDefeated();
+        if (state.hasBoss()) {
+            Boss boss = state.boss();
+            this.bossPosition = boss.position();
+            this.bossRouteIndex = boss.routeIndex();
+            this.bossHealth = boss.health();
+            this.bossVulnerableTicksRemaining = boss.vulnerableTicksRemaining();
+        } else {
+            this.bossPosition = null;
+            this.bossRouteIndex = 0;
+            this.bossHealth = 0;
+            this.bossVulnerableTicksRemaining = 0;
+        }
         this.bankedDiamonds = state.diamonds().banked();
         this.diamondsSinceCheckpoint = state.diamonds().sinceCheckpoint();
     }
@@ -172,6 +200,10 @@ public final class CheckpointSnapshot {
         state.setOpenGates(openGates);
         state.setHammer(hasHammer, hammerOnFloor);
         state.setBossDefeated(bossDefeated);
+        // The boss is put back exactly as it was, so a boss that was half
+        // dead is still half dead after the death.
+        state.setBossState(bossPosition, bossRouteIndex, bossHealth,
+                bossVulnerableTicksRemaining);
 
         // The diamonds collected since the checkpoint are lost, and the
         // banked ones stay banked. This is the two-counter rule.
@@ -234,6 +266,21 @@ public final class CheckpointSnapshot {
 
     public boolean bossDefeated() {
         return bossDefeated;
+    }
+
+    /** Where the boss was when the snapshot was taken, or null if there was none. */
+    public Pos bossPosition() {
+        return bossPosition;
+    }
+
+    /** How much health the boss had when the snapshot was taken. */
+    public int bossHealth() {
+        return bossHealth;
+    }
+
+    /** Which waypoint of its route the boss was heading for. */
+    public int bossRouteIndex() {
+        return bossRouteIndex;
     }
 
     /** Diamonds banked before the checkpoint. These survive a death. */

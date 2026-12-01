@@ -1,5 +1,6 @@
 package com.diamondrush.core.level;
 
+import com.diamondrush.core.GameConfig;
 import com.diamondrush.core.model.Grid;
 import com.diamondrush.core.model.Pos;
 import com.diamondrush.core.model.Tile;
@@ -172,7 +173,7 @@ public final class LevelLoader {
         }
 
         stage.setHammer(readSinglePosition(settings, LevelFormat.KEY_HAMMER, grid, "the hammer"));
-        stage.setBoss(readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss"));
+        readBoss(stage, settings, grid);
 
         // The exit can be written two ways: as an X in the grid, or as an
         // "exit=" setting. The setting wins, because it is the more explicit
@@ -225,6 +226,70 @@ public final class LevelLoader {
             }
         }
         return null;
+    }
+
+    /**
+     * Reads the boss and the route it walks.
+     *
+     * <p>The boss is written as {@code boss=x,y}. Its route is written as
+     * {@code bossroute=x,y>x,y>x,y}, with the waypoints separated by
+     * {@code >} and the entries separated by {@code ;}.
+     *
+     * <p>The route does not have to include the starting tile. If it does
+     * not, the start is put at the front, because the boss has to begin
+     * somewhere and the route is walked from the beginning.
+     *
+     * <p>A stage with a route but no {@code boss=} is an error, because
+     * there would be nowhere for the route to start.
+     */
+    private static void readBoss(Stage stage, Map<String, String> settings, Grid grid) {
+        Pos start = readSinglePosition(settings, LevelFormat.KEY_BOSS, grid, "the boss");
+        List<Pos> route = readBossRoute(settings, grid);
+
+        if (start == null) {
+            if (route.isEmpty()) {
+                // No boss and no route. The stage simply has no boss.
+                return;
+            }
+            throw new LevelFormatException(
+                    "The boss route needs a 'boss=' line saying where the boss starts");
+        }
+
+        if (route.isEmpty()) {
+            // A boss with no route just sits where it was put.
+            stage.setBossSpec(new BossSpec(start, List.of(start)));
+            return;
+        }
+
+        // The start goes at the front of the route, unless the author has
+        // already put it there themselves.
+        if (!route.get(0).equals(start)) {
+            route.add(0, start);
+        }
+        stage.setBossSpec(new BossSpec(start, route));
+    }
+
+    /**
+     * Reads the boss's route.
+     *
+     * <p>The route is written as {@code x,y>x,y>x,y}: the waypoints are
+     * separated by {@code >}, unlike everything else in the format, which
+     * uses {@code ;}. The {@code >} is the same separator the snake paths
+     * use, and it is the one that reads as "then goes to".
+     */
+    private static List<Pos> readBossRoute(Map<String, String> settings, Grid grid) {
+        List<Pos> route = new ArrayList<>();
+        String value = settings.get(LevelFormat.KEY_BOSS_ROUTE);
+        if (value == null || value.isEmpty()) {
+            return route;
+        }
+        for (String part : value.split(">")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                route.add(parsePosition(trimmed, LevelFormat.KEY_BOSS_ROUTE));
+            }
+        }
+        return route;
     }
 
     /**

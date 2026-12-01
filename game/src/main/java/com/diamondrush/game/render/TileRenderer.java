@@ -56,6 +56,22 @@ public final class TileRenderer {
      */
     public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry,
                      Map<Pos, String> doorColours, List<SpikeTrap> spikeTraps) {
+        draw(batch, grid, geometry, doorColours, spikeTraps, false);
+    }
+
+    /**
+     * Draws the whole grid, and says whether the exit is sealed.
+     *
+     * <p>A sealed exit is drawn shut - a barred door rather than a glowing
+     * doorway. The player needs to be able to see that the way out is
+     * blocked, otherwise walking onto it would be a mystery.
+     *
+     * @param exitSealed true when the exit is shut, which is the case in a
+     *                   boss stage until the boss is dead
+     */
+    public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry,
+                     Map<Pos, String> doorColours, List<SpikeTrap> spikeTraps,
+                     boolean exitSealed) {
         for (int y = 0; y < grid.height(); y++) {
             for (int x = 0; x < grid.width(); x++) {
                 Pos pos = new Pos(x, y);
@@ -63,7 +79,7 @@ public final class TileRenderer {
                 String doorColour = doorColours == null ? null : doorColours.get(pos);
                 SpikeTrap trap = trapAt(spikeTraps, pos);
                 drawTile(batch, tile, geometry.worldX(x), geometry.worldY(y),
-                        doorColour, trap);
+                        doorColour, trap, exitSealed);
             }
         }
     }
@@ -74,7 +90,7 @@ public final class TileRenderer {
      * <p>Used by tests and by anything that only wants the plain look.
      */
     public void draw(SpriteBatch batch, Grid grid, StageGeometry geometry) {
-        draw(batch, grid, geometry, null, null);
+        draw(batch, grid, geometry, null, null, false);
     }
 
     /** The timed spike on a tile, or null if there is none there. */
@@ -102,6 +118,17 @@ public final class TileRenderer {
      */
     public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY,
                          String doorColour, SpikeTrap trap) {
+        drawTile(batch, tile, x, bottomY, doorColour, trap, false);
+    }
+
+    /**
+     * Draws a single tile, saying whether the exit is sealed.
+     *
+     * @param exitSealed true when the exit is shut, which is the case in a
+     *                   boss stage until the boss is dead
+     */
+    public void drawTile(SpriteBatch batch, Tile tile, float x, float bottomY,
+                         String doorColour, SpikeTrap trap, boolean exitSealed) {
         float y = bottomY;
 
         // A wall casts a short shadow onto the floor below it. It is drawn
@@ -139,17 +166,27 @@ public final class TileRenderer {
         }
 
         // The exit glows, so the player can find the way out of a stage from
-        // the other side of the room.
+        // the other side of the room. A sealed exit does not glow: it is
+        // shut, and it looks shut.
         if (tile == Tile.EXIT) {
-            Color glow = Palette.toColor(Palette.ACCENT);
-            batch.setColor(glow.r, glow.g, glow.b, 0.25f);
-            batch.draw(assets.solid(0xFFFFFFFF),
-                    x - tileSize * 0.15f, y - tileSize * 0.15f,
-                    tileSize * 1.3f, tileSize * 1.3f);
-            batch.setColor(1f, 1f, 1f, 1f);
+            if (exitSealed) {
+                Color sealed = Palette.toColor(Palette.DANGER);
+                batch.setColor(sealed.r, sealed.g, sealed.b, 0.20f);
+                batch.draw(assets.solid(0xFFFFFFFF),
+                        x - tileSize * 0.15f, y - tileSize * 0.15f,
+                        tileSize * 1.3f, tileSize * 1.3f);
+                batch.setColor(1f, 1f, 1f, 1f);
+            } else {
+                Color glow = Palette.toColor(Palette.ACCENT);
+                batch.setColor(glow.r, glow.g, glow.b, 0.25f);
+                batch.draw(assets.solid(0xFFFFFFFF),
+                        x - tileSize * 0.15f, y - tileSize * 0.15f,
+                        tileSize * 1.3f, tileSize * 1.3f);
+                batch.setColor(1f, 1f, 1f, 1f);
+            }
         }
 
-        Texture texture = textureFor(tile);
+        Texture texture = textureFor(tile, exitSealed);
         if (texture == null) {
             return;
         }
@@ -222,6 +259,16 @@ public final class TileRenderer {
 
     /** The texture that represents a tile, or null if the tile has no art yet. */
     private Texture textureFor(Tile tile) {
+        return textureFor(tile, false);
+    }
+
+    /**
+     * The texture that represents a tile.
+     *
+     * @param exitSealed true when the exit is shut, so the exit is drawn
+     *                   barred rather than glowing
+     */
+    private Texture textureFor(Tile tile, boolean exitSealed) {
         switch (tile) {
             case WALL:
                 return assets.stoneWall();
@@ -243,7 +290,7 @@ public final class TileRenderer {
             case DOOR_OPEN:
                 return assets.door();
             case EXIT:
-                return assets.exit();
+                return exitSealed ? assets.exitSealed() : assets.exit();
             default:
                 // Floor and anything else without its own art falls back to
                 // the plain floor texture.

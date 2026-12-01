@@ -91,6 +91,37 @@ public final class GameConfig {
     public static final int SPIKE_WARNING_TICKS = 20;
 
     // ---------------------------------------------------------------------
+    // The boss
+    // ---------------------------------------------------------------------
+
+    /**
+     * How many hits the boss takes before it dies.
+     *
+     * <p>Four is enough that the player has to wait for several windows,
+     * which is what makes the fight a fight rather than a single lucky
+     * swing.
+     */
+    public static final int BOSS_HEALTH = 4;
+
+    /**
+     * How many ticks the boss takes to walk from one waypoint to the next.
+     *
+     * <p>Slower than the player, so the player can get ahead of it and get
+     * into position before it stops.
+     */
+    public static final int BOSS_MOVE_TICKS = 18;
+
+    /**
+     * How many ticks the boss stays open at a waypoint.
+     *
+     * <p>The window has to be long enough for a swing to land and short
+     * enough that the player cannot just stand next to the boss and hit it
+     * over and over. Twenty ticks is a third of a second: one swing, and
+     * not much more.
+     */
+    public static final int BOSS_VULNERABLE_TICKS = 20;
+
+    // ---------------------------------------------------------------------
     // Stages and levels
     // ---------------------------------------------------------------------
 

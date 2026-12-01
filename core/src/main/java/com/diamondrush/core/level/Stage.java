@@ -52,6 +52,15 @@ public final class Stage {
     /** Where the boss is, if the stage has one. */
     private Pos boss;
 
+    /**
+     * The boss and the route it walks, if the stage has one.
+     *
+     * <p>This is the fuller version of {@link #boss}: it says where the boss
+     * starts and which waypoints it visits. It is null when the stage has no
+     * boss at all.
+     */
+    private BossSpec bossSpec;
+
     /** Where the level exit is, if the stage has one. */
     private Pos exit;
 
@@ -113,6 +122,22 @@ public final class Stage {
         return boss;
     }
 
+    /**
+     * The boss and its route, or null if the stage has no boss.
+     *
+     * <p>This is what the rules use to build the boss. {@link #boss()} is
+     * kept as the simpler "where is it" answer for anything that only needs
+     * the position.
+     */
+    public BossSpec bossSpec() {
+        return bossSpec;
+    }
+
+    /** True when the stage has a boss. */
+    public boolean hasBoss() {
+        return bossSpec != null;
+    }
+
     public Pos exit() {
         return exit;
     }
@@ -155,6 +180,16 @@ public final class Stage {
 
     public void setBoss(Pos pos) {
         this.boss = pos;
+    }
+
+    /**
+     * Sets the boss and the route it walks.
+     *
+     * <p>The simple position is set as well, so the two never disagree.
+     */
+    public void setBossSpec(BossSpec spec) {
+        this.bossSpec = spec;
+        this.boss = spec == null ? null : spec.start();
     }
 
     public void setExit(Pos pos) {

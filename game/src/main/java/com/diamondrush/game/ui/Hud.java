@@ -64,6 +64,15 @@ public final class Hud {
     private final Image diamondIcon;
 
     /**
+     * The boss's health bar.
+     *
+     * <p>It is hidden until the player meets the boss, so the HUD is not
+     * cluttered in the levels that have no boss. Once it appears it stays
+     * until the boss is dead, and then it fades away.
+     */
+    private final BossBar bossBar;
+
+    /**
      * The row of key icons showing what the player is carrying.
      *
      * <p>The row is emptied and refilled every update. That is cheap - there
@@ -102,6 +111,8 @@ public final class Hud {
         keyRow = new Table();
         keyRow.setSkin(skin);
 
+        bossBar = new BossBar(() -> assets.solid(0xFFFFFFFF));
+
         panel = new Table();
         panel.setSkin(skin);
         panel.setFillParent(true);
@@ -129,6 +140,13 @@ public final class Hud {
 
         uiStage.addActor(panel);
         uiStage.addActor(hint);
+
+        // The boss's health bar goes at the top of the screen, in the
+        // middle, so it is easy to glance at without covering the room.
+        bossBar.setPosition(
+                (uiStage.getViewport().getWorldWidth() - bossBar.getWidth()) * 0.5f,
+                uiStage.getViewport().getWorldHeight() - 34f);
+        uiStage.addActor(bossBar);
     }
 
     /**
@@ -156,6 +174,14 @@ public final class Hud {
         updateKeys(state.heldKeys());
         updateSafety(state);
         updateHammer(state);
+        bossBar.update(state.boss());
+    }
+
+    /**
+     * The boss's health bar, for tests.
+     */
+    public BossBar bossBar() {
+        return bossBar;
     }
 
     /**

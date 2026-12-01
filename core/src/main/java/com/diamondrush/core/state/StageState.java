@@ -1,6 +1,7 @@
 package com.diamondrush.core.state;
 
 import com.diamondrush.core.entities.Boulder;
+import com.diamondrush.core.entities.Boss;
 import com.diamondrush.core.entities.Hammer;
 import com.diamondrush.core.entities.Player;
 import com.diamondrush.core.entities.Snake;
@@ -101,6 +102,15 @@ public final class StageState {
     private boolean bossDefeated;
 
     /**
+     * The boss, if the stage has one.
+     *
+     * <p>The boss is null in a stage with no boss. The rules for fighting it
+     * live in this class, so the renderer only has to read the boss and draw
+     * it.
+     */
+    private final Boss boss;
+
+    /**
      * True once the player has stood on the exit.
      *
      * <p>The stage is finished at that point. The flag is separate from the
@@ -175,7 +185,15 @@ public final class StageState {
         /** The player tried to swing but the hammer was still recharging. */
         HAMMER_NOT_READY,
         /** The player stepped onto the exit, so the stage is finished. */
-        STAGE_COMPLETE
+        STAGE_COMPLETE,
+        /** The hammer hurt the boss. */
+        BOSS_HURT,
+        /** The hammer bounced off the boss's closed plates. */
+        BOSS_BLOCKED,
+        /** The boss opened up, so it can be hurt for a short window. */
+        BOSS_OPENED,
+        /** The boss ran out of health, so the exit is now open. */
+        BOSS_DEFEATED
     }
 
     public StageState(Stage stage) {
@@ -211,6 +229,13 @@ public final class StageState {
             switchStates.put(id, Boolean.FALSE);
         }
         this.keysOnFloor.putAll(stage.keys());
+        // The boss is built from the stage's own spec, so a stage with no
+        // boss simply has none.
+        if (stage.hasBoss()) {
+            this.boss = new Boss(stage.bossSpec());
+        } else {
+            this.boss = null;
+        }
     }
 
     public Stage stage() {
@@ -366,6 +391,33 @@ public final class StageState {
 
     public boolean bossDefeated() {
         return bossDefeated;
+    }
+
+    /**
+     * The boss, or null if the stage has none.
+     *
+     * <p>The renderer reads this to draw the boss and to fill in the health
+     * bar. The rules for fighting it are in this class, so the renderer never
+     * has to decide whether a swing lands.
+     */
+    public Boss boss() {
+        return boss;
+    }
+
+    /** True when the stage has a boss. */
+    public boolean hasBoss() {
+        return boss != null;
+    }
+
+    /**
+     * True when the exit of this stage is sealed.
+     *
+     * <p>A stage with a boss keeps its exit shut until the boss is dead, so
+     * the player cannot walk out without fighting. A stage with no boss is
+     * never sealed.
+     */
+    public boolean isExitSealed() {
+        return boss != null && !bossDefeated;
     }
 
     /**
@@ -592,6 +644,23 @@ public final class StageState {
         this.bossDefeated = bossDefeated;
     }
 
+    /**
+     * Puts the boss back as it was when a checkpoint was reached.
+     *
+     * <p>The health is restored as well as the position, so a boss that was
+     * half dead when the checkpoint was taken is still half dead when the
+     * player comes back. Restoring the health to full would make the fight
+     * longer every time the player died, which is not what a checkpoint is
+     * for.
+     */
+    public void setBossState(Pos position, int routeIndex, int health,
+                             int vulnerableTicksRemaining) {
+        if (boss == null) {
+            return;
+        }
+        boss.restoreTo(routeIndex, position, health, vulnerableTicksRemaining);
+    }
+
     // ---------------------------------------------------------------------
     // Snakes and the hammer
     // ---------------------------------------------------------------------
@@ -632,6 +701,10 @@ public final class StageState {
      * recharge, which is what makes a snake a real threat: by the time the
      * hammer is ready again, the snake has moved.
      *
+     * <p>A swing at a boss only lands while the boss is open. A swing at a
+     * closed boss bounces off the plates, so the player has to be ready for
+     * the window rather than swinging at will.
+     *
      * @return true if the hammer swung
      */
     public boolean swingHammer() {
@@ -658,12 +731,57 @@ public final class StageState {
             return true;
         }
 
+        // The boss is checked before the wall, because the boss stands on a
+        // floor tile and would otherwise be missed.
+        if (boss != null && boss.position().equals(target)) {
+            hitBoss();
+            return true;
+        }
+
         if (grid.tileAt(target) == Tile.CRACKED_WALL) {
             // The wall breaks and the tile becomes ordinary floor.
             grid.setTile(target, Tile.FLOOR);
             events.add(Event.WALL_BROKEN);
         }
         return true;
+    }
+
+    /**
+     * Advances the boss by one tick.
+     *
+     * <p>The boss is watched for the moment it opens up, because that is the
+     * moment the player is waiting for and the moment the renderer wants to
+     * show a flash.
+     */
+    private void tickBoss() {
+        if (boss == null || boss.isDefeated()) {
+            return;
+        }
+        boolean wasOpen = boss.isVulnerable();
+        boss.tick();
+        if (!wasOpen && boss.isVulnerable()) {
+            events.add(Event.BOSS_OPENED);
+        }
+    }
+
+    /**
+     * Applies a hammer hit to the boss.
+     *
+     * <p>The hit only lands while the boss is open. When it lands the boss
+     * loses a point of health, and if that was the last one the boss is
+     * defeated and the exit opens.
+     */
+    private void hitBoss() {
+        if (boss.hurt()) {
+            events.add(Event.BOSS_HURT);
+            if (boss.isDefeated()) {
+                bossDefeated = true;
+                events.add(Event.BOSS_DEFEATED);
+            }
+            return;
+        }
+        // The boss's plates were shut. The hammer bounced off.
+        events.add(Event.BOSS_BLOCKED);
     }
 
     /**
@@ -781,6 +899,11 @@ public final class StageState {
         if (boulder != null && !tryPushBoulder(boulder, direction)) {
             return false;
         }
+        // The boss is too big to walk through. It cannot be pushed either,
+        // so it is simply in the way.
+        if (boss != null && !boss.isDefeated() && boss.position().equals(target)) {
+            return false;
+        }
         return player.tryMove(direction, grid);
     }
 
@@ -816,6 +939,7 @@ public final class StageState {
         for (SpikeTrap trap : spikeTraps) {
             trap.tick();
         }
+        tickBoss();
         hammer.tick();
         ticksElapsed++;
 
@@ -837,7 +961,10 @@ public final class StageState {
 
         // Standing on the exit finishes the stage. The flag is set once, so
         // walking back off the exit does not un-finish the stage.
-        if (!reachedExit && isOnExit(player.position())) {
+        //
+        // A stage with a boss keeps its exit sealed until the boss is dead,
+        // so the player cannot walk out without fighting.
+        if (!reachedExit && !isExitSealed() && isOnExit(player.position())) {
             reachedExit = true;
             events.add(Event.STAGE_COMPLETE);
         }

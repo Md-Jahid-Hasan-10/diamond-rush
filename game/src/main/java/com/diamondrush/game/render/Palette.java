@@ -88,6 +88,25 @@ public final class Palette {
     public static final int DANGER_DARK = 0xFF8C2020;
 
     // ---------------------------------------------------------------------
+    // The boss
+    // ---------------------------------------------------------------------
+
+    /**
+     * The Guardian's stone plates.
+     *
+     * <p>Dark and cold, so a closed boss reads as a lump of armour. The
+     * open boss is much brighter, because the whole point of the fight is
+     * that the player has to notice the moment it opens up.
+     */
+    public static final int BOSS = 0xFF4A4453;
+    public static final int BOSS_LIGHT = 0xFF7E7489;
+    public static final int BOSS_DARK = 0xFF241F2B;
+
+    /** The glowing core, seen only when the boss is open. */
+    public static final int BOSS_CORE = 0xFFFF7A45;
+    public static final int BOSS_CORE_LIGHT = 0xFFFFD08A;
+
+    // ---------------------------------------------------------------------
     // Interface
     // ---------------------------------------------------------------------
 
